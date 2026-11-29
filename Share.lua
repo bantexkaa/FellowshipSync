@@ -164,6 +164,9 @@ end
 ---------------------------------------------------------------------------
 
 FS.WHATS_NEW = {
+    ["3.13.2"] = {
+        "Alt Map: the character you're playing no longer shows a parked icon, even if it was saved under another realm name (for example after a realm rename or merge).",
+    },
     ["3.13.1"] = {
         "Fixed: on some servers the game reports no realm name for a long time, and since 3.12.3 your character's stats weren't saved while it did. They are again, and get tidied up automatically once the realm name shows up.",
     },

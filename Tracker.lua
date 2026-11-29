@@ -737,6 +737,8 @@ function Tracker:Snapshot()
     rec.restedLevels = math.floor((tonumber(st.restedLevels) or 0) * 100 + 0.5) / 100
     rec.longestQuest, rec.longestQuestName = tonumber(c.records.longestQuest), c.records.longestQuestName
     rec.pos = c.lastPos
+    local guid = UnitGUID and UnitGUID("player")
+    if type(guid) == "string" and not (issecretvalue and issecretvalue(guid)) then rec.guid = guid end
     if FS.Progress.CheckGoals then FS.Progress:CheckGoals(rec) end
     rec.companions = self:CountKeys(c.bonds)
     local hk = GetPVPLifetimeStats and Safe(GetPVPLifetimeStats)

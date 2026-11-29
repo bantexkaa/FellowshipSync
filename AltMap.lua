@@ -79,6 +79,13 @@ function AltMap:MyIdentity()
     return AltMap.Identity(FS:GetPlayerKey(), cls)
 end
 
+-- Your own characters: name and class only. You can only play one at a time, so a
+-- copy saved under another realm spelling (or a renamed / merged realm) is still you.
+function AltMap.OwnIdentity(key, cls)
+    local first = tostring(key or ""):match("^([^%s%-]+)") or tostring(key or "")
+    return first:lower() .. "|" .. tostring(cls or "")
+end
+
 -- Keeps only the newest position per character.
 local function AddNewest(list, index, id, item)
     local i = index[id]
@@ -95,15 +102,19 @@ function AltMap:Markers()
     if not FS.db then return out end
     local set = Settings()
     local me, myId = FS:GetPlayerKey(), self:MyIdentity()
+    local _, myCls = UnitClass("player")
+    local myOwn, myGuid = AltMap.OwnIdentity(me, myCls), UnitGUID and UnitGUID("player")
     local chars = FS.db.global.characters
     local index = {}
     if set.mine ~= false then
         for name, rec in pairs(chars) do
             if rec.isMyChar and (rec.game == nil or rec.game == FS.GAME) and ValidPos(rec.pos) then
-                local id = AltMap.Identity(name, rec.cls)
-                -- the character you're playing never has a parked icon
-                if name ~= me and id ~= myId then
-                    AddNewest(out, index, id, { rec = rec, pos = rec.pos, mine = true, id = id })
+                local own = AltMap.OwnIdentity(name, rec.cls)
+                -- the character you're playing never has a parked icon, whatever realm spelling it was saved under
+                local isMe = name == me or own == myOwn or (myGuid and rec.guid == myGuid)
+                if not isMe then
+                    AddNewest(out, index, own, { rec = rec, pos = rec.pos, mine = true, id = own })
+                    index[AltMap.Identity(name, rec.cls)] = index[own]
                 end
             end
         end
@@ -114,7 +125,9 @@ function AltMap:Markers()
             if not rec.isMyChar and ValidPos(rec.pos) and time() - (tonumber(rec.pos.t) or 0) < SHARED_MAX_AGE
                 and (rec.isMock or self:SameRealm(name)) then
                 local id = AltMap.Identity(name, rec.cls)
-                if not index[id] and id ~= myId then AddNewest(shared, sIndex, id, { rec = rec, pos = rec.pos, id = id }) end
+                if not index[id] and id ~= myId and not (myGuid and rec.guid == myGuid) then
+                    AddNewest(shared, sIndex, id, { rec = rec, pos = rec.pos, id = id })
+                end
             end
         end
         table.sort(shared, function(a, b) return (a.pos.t or 0) > (b.pos.t or 0) end)
@@ -685,13 +698,15 @@ end
 -- /fsync altmap: what the Alt Map knows (for bug reports)
 function AltMap:PrintCheck()
     local me = FS:GetPlayerKey()
-    FS:Print(string.format("Alt Map: you are %s (%s). Live view %s, trail %s, %d trail points.", me, self:MyIdentity(),
+    local _, myCls = UnitClass("player")
+    FS:Print(string.format("Alt Map: you are %s (%s, %s). Live view %s, trail %s, %d trail points.", me, AltMap.OwnIdentity(me, myCls), tostring(UnitGUID and UnitGUID("player")),
         Settings().live and "on" or "off", TrailOn() and "on" or "off", #(self.trail or {})))
     local n = 0
     for name, rec in pairs(FS.db.global.characters) do
         if rec.isMyChar and type(rec.pos) == "table" then
             n = n + 1
-            FS:Print(string.format("  %s [%s] map %s at %.1f, %.1f (%s)%s", name, AltMap.Identity(name, rec.cls), tostring(rec.pos.map),
+            FS:Print(string.format("  %s [%s%s] map %s at %.1f, %.1f (%s)%s", name, AltMap.OwnIdentity(name, rec.cls),
+                rec.guid and (", " .. rec.guid) or "", tostring(rec.pos.map),
                 (tonumber(rec.pos.x) or 0) * 100, (tonumber(rec.pos.y) or 0) * 100, W.Plain(W.Ago(rec.pos.t)), rec.isMock and " sample" or ""))
         end
     end
