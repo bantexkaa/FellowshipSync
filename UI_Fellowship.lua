@@ -706,7 +706,9 @@ function View:BuildGames(f)
     d.opponent = W.Search(d, 200, "Opponent's name")
     d.opponent:SetPoint("TOPLEFT", 12, -58)
     d.useTarget = W.Button(d, "Use Target", 100, 24, function()
-        local name = UnitExists("target") and UnitIsPlayer("target") and UnitName("target")
+        local ok, isPlayer = pcall(UnitIsPlayer, "target")
+        if not ok or FS.IsSecret(isPlayer) or not isPlayer then return end
+        local name = UnitName("target")
         if name and not FS.IsSecret(name) then d.opponent:SetText(name); d.opponent:Fire("OnTextChanged") end
     end)
     d.useTarget:SetPoint("LEFT", d.opponent, "RIGHT", 6, 0)

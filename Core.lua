@@ -116,7 +116,7 @@ local DB_VERSION = 3
 FellowshipSync.COMM_PREFIX = "FSYNC_V1"
 -- The version comes from the .toc, where the release packager writes the tag (v3.6.2 -> 3.6.2).
 -- An unpackaged copy still says "@project-version@", so fall back to the number below.
-local FALLBACK_VERSION = "3.13.2"
+local FALLBACK_VERSION = "3.13.3"
 do
     local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
     local v = get and get(addonName or "FellowshipSync", "Version")
@@ -479,6 +479,7 @@ function FellowshipSync:OnEnable()
     if self.Deathmap.Enable then self.Deathmap:Enable() end
     if self.AltMap.Enable then self.AltMap:Enable() end
     self.Notify:QuietChatOnce()
+    self:PruneStaleCharacters()
     self.People:Enable()
     if self.db.profile.notify.announce then self.Notify:WatchChat() end
     if self.Officer.Enable then self.Officer:Enable() end
@@ -901,6 +902,35 @@ end
 -- Addon compartment (the puzzle-piece menu by the minimap).
 function FellowshipSync_OnAddonCompartmentClick()
     FellowshipSync:ToggleUI()
+end
+
+-- Players from your network you haven't heard from in half a year are removed, so the
+-- saved file (and with it login and logout time) doesn't grow forever. Pinned players
+-- and your own characters always stay; they come back with their next update anyway.
+local STALE_DAYS = 180
+function FellowshipSync:PruneStaleCharacters()
+    local chars = self.db and self.db.global.characters
+    if not chars then return 0 end
+    local pinned = {}
+    for _, key in ipairs(self.db.profile.pins or {}) do pinned[key] = true end
+    local cutoff, removed = time() - STALE_DAYS * 86400, 0
+    for name, rec in pairs(chars) do
+        if type(rec) ~= "table" then
+            chars[name] = nil
+            removed = removed + 1
+        elseif not rec.isMyChar and not rec.isMock and not pinned[name] and (tonumber(rec.lastUpdate) or 0) < cutoff then
+            chars[name] = nil
+            removed = removed + 1
+        end
+    end
+    if removed > 0 then
+        local events = self.db.global.events
+        for i = #events, 1, -1 do
+            if not chars[events[i].who] then table.remove(events, i) end
+        end
+        self:Touch()
+    end
+    return removed
 end
 
 function FellowshipSync:WipeNetworkCache()

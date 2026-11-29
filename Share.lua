@@ -164,6 +164,10 @@ end
 ---------------------------------------------------------------------------
 
 FS.WHATS_NEW = {
+    ["3.13.3"] = {
+        "Players from your network you haven't heard from in 180 days are now removed at login, so the saved data doesn't grow forever (pinned players and your own characters always stay).",
+        "Small robustness fixes from a full code check.",
+    },
     ["3.13.2"] = {
         "Alt Map: the character you're playing no longer shows a parked icon, even if it was saved under another realm name (for example after a realm rename or merge).",
     },

@@ -42,9 +42,10 @@ function Fellowship:MemberKey(unit)
     name = Clean(name)
     if not name or name == "" or name == UNKNOWNOBJECT then return nil end
     second = Clean(second)
-    if FS.IS_FOREVER and second and second ~= "" then return name .. " " .. second .. "-" .. (GetRealmName() or "") end
+    local realm = FS:GetRealm() or ""
+    if FS.IS_FOREVER and second and second ~= "" then return name .. " " .. second .. "-" .. realm end
     if second and second ~= "" then return name .. "-" .. second end
-    return name .. "-" .. (GetRealmName() or "")
+    return name .. "-" .. realm
 end
 
 function Fellowship:GroupMembers()
