@@ -709,7 +709,7 @@ function View:BuildGames(f)
         local ok, isPlayer = pcall(UnitIsPlayer, "target")
         if not ok or FS.IsSecret(isPlayer) or not isPlayer then return end
         local name = UnitName("target")
-        if name and not FS.IsSecret(name) then d.opponent:SetText(name); d.opponent:Fire("OnTextChanged") end
+        if name and not FS.IsSecret(name) then d.opponent:SetText(name) end -- SetText runs OnTextChanged itself
     end)
     d.useTarget:SetPoint("LEFT", d.opponent, "RIGHT", 6, 0)
     d.start = W.Search(d, 100, "Start (1000)")

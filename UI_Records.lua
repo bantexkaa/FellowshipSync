@@ -138,6 +138,7 @@ function Records:Refresh()
     elseif self.current == "zones" then
         return self:RefreshZones(suffix)
     end
+    self.list:SetBoard(self.current)
     local def = LISTS[self.current]
     self.title:SetText(def.title .. suffix)
     local subs = {

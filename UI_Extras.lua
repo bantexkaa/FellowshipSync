@@ -17,7 +17,8 @@ local ICON = FS.LOGO
 
 local function MinimapClick(button)
     if button == "RightButton" then
-        FS:ToggleUI()
+        -- Right-click always lands on Options (and doesn't close the window if it's open)
+        if not (UI.MainFrame and UI.MainFrame:IsShown()) then FS:ToggleUI() end
         if UI.MainFrame and UI.MainFrame:IsShown() then UI:SelectTab(#UI.VIEWS) end
     else
         FS:ToggleUI()
@@ -352,7 +353,7 @@ end
 -- Game tooltip: a few FellowshipSync lines when hovering a known player
 ---------------------------------------------------------------------------
 
-function Extras:AddUnitLines(tt)
+function Extras:AddUnitLines(tt, resize)
     if not FS.db or FS.db.profile.unitTooltip == false or not tt or not tt.GetUnit then return end
     local _, unit = tt:GetUnit()
     if not unit or FS.IsSecret(unit) then return end
@@ -373,7 +374,7 @@ function Extras:AddUnitLines(tt)
     end
     local titles = FS.Progress.TitlesFor and FS.Progress:TitlesFor(rec.fullName) or {}
     if #titles > 0 then tt:AddDoubleLine(W.T("Titles"), table.concat(titles, ", "), 0.7, 0.7, 0.7, 1, 0.6, 0.85) end
-    tt:Show()
+    if resize then tt:Show() end -- older tooltips need a resize; the modern tooltip lays itself out
 end
 
 function Extras:EnableUnitTooltip()
@@ -384,6 +385,6 @@ function Extras:EnableUnitTooltip()
             if tt == GameTooltip then Extras:AddUnitLines(tt) end
         end)
     elseif GameTooltip and GameTooltip.HookScript and (not GameTooltip.HasScript or GameTooltip:HasScript("OnTooltipSetUnit")) then
-        GameTooltip:HookScript("OnTooltipSetUnit", function(tt) Extras:AddUnitLines(tt) end)
+        GameTooltip:HookScript("OnTooltipSetUnit", function(tt) Extras:AddUnitLines(tt, true) end)
     end
 end

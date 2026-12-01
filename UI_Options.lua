@@ -602,7 +602,7 @@ function Options:DrawGroup(container, group)
         scroll:AddChild(wipeBtn)
 
         local mockBtn = AceGUI:Create("Button")
-        mockBtn:SetText("Add Test Data (230)")
+        mockBtn:SetText("Add Test Data")
         mockBtn:SetWidth(200)
         mockBtn:SetCallback("OnClick", function()
             FellowshipSync:InjectMockData()

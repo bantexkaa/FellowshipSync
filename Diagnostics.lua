@@ -152,6 +152,7 @@ function Diag:Report()
     table.sort(missing)
     add("Blizzard statistics found: %d%s", found, #missing > 0 and (" | not found: " .. table.concat(missing, ", ")) or "")
     for _, line in ipairs(self:PerfLines()) do add("%s", line) end
+    for _, n in ipairs(self.notes or {}) do add("Caught error: %s", n) end
     local errors = self:RecentErrors()
     if #errors > 0 then
         add("Recent FellowshipSync errors (BugSack):")
@@ -160,6 +161,13 @@ function Diag:Report()
         add("Recent errors: none found%s", _G.BugGrabber and "" or " (install BugSack to include them here)")
     end
     return table.concat(L, "\n")
+end
+
+-- Errors caught inside FellowshipSync (kept for this session, shown in /fsync debug).
+function Diag:Note(msg)
+    self.notes = self.notes or {}
+    table.insert(self.notes, date("%H:%M:%S") .. " " .. tostring(msg):sub(1, 200))
+    if #self.notes > 10 then table.remove(self.notes, 1) end
 end
 
 function Diag:ShowReport()

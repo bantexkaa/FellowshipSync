@@ -373,14 +373,43 @@ end
 function Officer:GUILDBANKLOG_UPDATE()
     local s = self:Store()
     if not s or not GetNumGuildBankMoneyTransactions or not GetGuildBankMoneyTransaction then return end
-    local bank, changed = s.bank, false
+    local bank, changed, used = s.bank, false, {}
+    if not bank.seenAt then
+        -- from the old format ("name:amount:2-hour block")
+        bank.seenAt = {}
+        for key in pairs(bank.seen or {}) do
+            local sig, block = key:match("^(.*):(%d+)$")
+            if sig and tonumber(block) then
+                bank.seenAt[sig] = bank.seenAt[sig] or {}
+                table.insert(bank.seenAt[sig], tonumber(block) * 7200 + 3600)
+            end
+        end
+    end
+    -- forget deposits older than the bank log keeps (about two months)
+    local old = time() - 60 * 86400
+    for sig, times in pairs(bank.seenAt) do
+        for j = #times, 1, -1 do if times[j] < old then table.remove(times, j) end end
+        if #times == 0 then bank.seenAt[sig] = nil end
+    end
     for i = 1, (GetNumGuildBankMoneyTransactions() or 0) do
         local kind, name, amount, y, m, d, h = GetGuildBankMoneyTransaction(i)
         if kind == "deposit" and type(name) == "string" and tonumber(amount) then
             local ago = ((((tonumber(y) or 0) * 365 + (tonumber(m) or 0) * 30 + (tonumber(d) or 0)) * 24) + (tonumber(h) or 0)) * 3600
-            local key = name .. ":" .. amount .. ":" .. math.floor((time() - ago) / 7200)
-            if not bank.seen[key] then
-                bank.seen[key] = time()
+            local at = time() - ago
+            -- The log only says "3 hours ago", so the same deposit is recognised by name, amount
+            -- and a time within 3 hours of one we already counted (each counted one used once).
+            local sig = name .. ":" .. amount
+            local times = bank.seenAt[sig] or {}
+            bank.seenAt[sig] = times
+            local match
+            for j, t in ipairs(times) do
+                if math.abs(t - at) <= 3 * 3600 and not used[sig .. j] then match = j break end
+            end
+            if match then
+                used[sig .. match] = true
+            else
+                table.insert(times, at)
+                used[sig .. #times] = true
                 bank.totals[name] = (bank.totals[name] or 0) + amount
                 changed = true
             end

@@ -421,10 +421,21 @@ function W.Search(parent, width, placeholder, onChange)
     box.hint:SetText(placeholder or "Search...")
     box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-    box:SetScript("OnTextChanged", function(self)
+    -- Typing waits a moment before searching (big guilds have a lot to search);
+    -- text set by the addon itself applies at once.
+    box:SetScript("OnTextChanged", function(self, userInput)
         local text = self:GetText() or ""
         self.hint:SetShown(text == "")
-        if onChange then onChange(text:lower()) end
+        if not onChange then return end
+        if userInput and C_Timer and C_Timer.NewTimer then
+            if self.searchTimer then self.searchTimer:Cancel() end
+            self.searchTimer = C_Timer.NewTimer(0.2, function()
+                self.searchTimer = nil
+                onChange((self:GetText() or ""):lower())
+            end)
+        else
+            onChange(text:lower())
+        end
     end)
     return box
 end
@@ -586,6 +597,12 @@ function W.List(parent, columns, opts)
         for _, col in ipairs(columns) do table.insert(ids, col.label) end
         return table.concat(ids, "|")
     end)()
+    -- Lists that show several boards (Deaths, Kills, Damage...) keep a sort choice and
+    -- weekly rank arrows per board, so one board never borrows another's.
+    list.baseId = list.id
+    function list:SetBoard(board)
+        self.id = board and (self.baseId .. "#" .. tostring(board)) or self.baseId
+    end
     function list:SortState()
         local all = FS.db and FS.db.global.listSort
         return all and all[self.id]
@@ -770,8 +787,9 @@ function W.List(parent, columns, opts)
             row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -((i - 1) * step))
             row:SetPoint("RIGHT", content, "RIGHT", 0, 0)
             row.rec, row.index = data.rec, i
+            local fontKey = font .. size .. (flags or "")
             for c, fs in ipairs(row.cells) do
-                fs:SetFont(font, size, flags)
+                if fs.fontKey ~= fontKey then fs:SetFont(font, size, flags); fs.fontKey = fontKey end
                 fs:SetText(data.cells[c] or "")
             end
             local shade = (i % 2 == 0) and 0.085 or 0.06

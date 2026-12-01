@@ -568,7 +568,7 @@ end
 
 function Tracker:ScanGear()
     local gear, highest = {}, nil
-    local gs, twoHander, ilvlSum = 0, false, 0
+    local gs, twoHander, ilvlSum, mainIlvl = 0, false, 0, nil
     for _, slot in ipairs(FS.GEAR_SLOTS) do
         local ok, slotId = pcall(GetInventorySlotInfo, slot .. "Slot")
         local link = ok and slotId and GetInventoryItemLink("player", slotId)
@@ -580,6 +580,9 @@ function Tracker:ScanGear()
             if slot == "MainHand" and EquipLoc(link) == "INVTYPE_2HWEAPON" then weight = 2; twoHander = true end
             if slot == "SecondaryHand" and twoHander then weight = 0 end
             ilvlSum = ilvlSum + ilvl * ((slot == "MainHand" and twoHander) and 2 or 1)
+            if slot == "MainHand" then mainIlvl = ilvl end
+            -- Titan's Grip (two two-handers): the main hand counts once, like the game does
+            if slot == "SecondaryHand" and twoHander then ilvlSum = ilvlSum - (mainIlvl or 0) end
             gs = gs + weight * ilvl * (QUALITY_MULT[quality] or 1)
             if not highest or ilvl > highest.ilvl then
                 highest = { link = link, ilvl = ilvl, quality = quality }
@@ -668,7 +671,8 @@ function Tracker:Snapshot()
     rec.owner = self:AccountLabel()
     rec.isMyChar, rec.isMock = true, nil
     rec.inGuild = IsInGuild() and true or false
-    rec.guildName = IsInGuild() and (Safe(GetGuildInfo, "player")) or nil
+    -- Right after login the game may not know the guild name yet: keep the one we have.
+    if IsInGuild() then rec.guildName = Safe(GetGuildInfo, "player") or rec.guildName else rec.guildName = nil end
     rec.cls = cls or "WARRIOR"
     rec.race = (Safe(UnitRace, "player"))
     rec.faction = faction
@@ -950,10 +954,17 @@ function Tracker:TickHabits(st)
     if not light and type(zone) == "string" and zone ~= "" then
         if c.zoneTime[zone] or self:CountKeys(c.zoneTime) < 150 then c.zoneTime[zone] = (c.zoneTime[zone] or 0) + 1 end
     end
-    local hour = tonumber(date("%H")) or 0
+    local now = time()
+    if not self.clockUntil or now >= self.clockUntil then
+        -- date() once an hour instead of every second
+        self.clockHour, self.clockDay = tonumber(date("%H")) or 0, date("%Y-%m-%d")
+        local m, sec = tonumber(date("%M")) or 0, tonumber(date("%S")) or 0
+        self.clockUntil = now + (59 - m) * 60 + (60 - sec)
+    end
+    local hour = self.clockHour
     if not light then c.hours[hour + 1] = (c.hours[hour + 1] or 0) + 1 end
     if hour < 5 then st.nightTime = (st.nightTime or 0) + 1 elseif hour < 9 then st.morningTime = (st.morningTime or 0) + 1 end
-    local today = date("%Y-%m-%d")
+    local today = self.clockDay
     if not light then c.dayTime[today] = (c.dayTime[today] or 0) + 1 end
     if not c.days[today] then
         c.days[today] = true
@@ -1409,11 +1420,13 @@ function Tracker:UNIT_SPELLCAST_SUCCEEDED(_, unit, _, spellID)
         self:Add("hearths")
         self.hearthFrom = { zone = Clean(GetRealZoneText()), t = time(), left = false }
     end
-    if not self.gatherNames then
-        self.gatherNames = { Mining = true, ["Herb Gathering"] = true, Skinning = true }
+    -- Spell names in the player's language; looked up again until the game has given all three.
+    if not self.gatherNames or (self.gatherFound or 0) < #GATHER_SPELLS then
+        self.gatherNames = self.gatherNames or { Mining = true, ["Herb Gathering"] = true, Skinning = true }
+        self.gatherFound = 0
         for _, id in ipairs(GATHER_SPELLS) do
             local n = SpellName(id)
-            if n then self.gatherNames[n] = true end
+            if n then self.gatherNames[n] = true; self.gatherFound = self.gatherFound + 1 end
         end
     end
     local name = SpellName(spellID)
@@ -1690,5 +1703,20 @@ function Tracker:LogoutSnapshot()
         self:Add("afk", math.floor((GetTime() - self.afkSince) / 60))
         self.afkSince = nil
     end
+    self:TrimMobs()
     self:Snapshot()
+end
+
+-- The kill list per enemy type is kept to the 3,000 most killed (the same limit as syncing).
+function Tracker:TrimMobs()
+    local c = self.db and self.db.char
+    if not c or type(c.mobs) ~= "table" then return end
+    local list = {}
+    for name, n in pairs(c.mobs) do table.insert(list, { name, tonumber(n) or 0 }) end
+    if #list <= 3000 then return end
+    table.sort(list, function(a, b) return a[2] > b[2] end)
+    for i = 3001, #list do
+        c.mobs[list[i][1]] = nil
+        if type(c.mobFirst) == "table" then c.mobFirst[list[i][1]] = nil end
+    end
 end

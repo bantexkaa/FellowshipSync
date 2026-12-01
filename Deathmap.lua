@@ -22,7 +22,8 @@ function Deathmap:Enable()
     self.hbd = LibStub("HereBeDragons-Pins-2.0", true)
     if not WorldMapFrame then return end
     WorldMapFrame:HookScript("OnShow", function() self:Refresh() end)
-    if WorldMapFrame.OnMapChanged then hooksecurefunc(WorldMapFrame, "OnMapChanged", function() self:Refresh() end) end
+    -- With HereBeDragons every pin already shows on its own map: no rebuild on map change.
+    if WorldMapFrame.OnMapChanged then hooksecurefunc(WorldMapFrame, "OnMapChanged", function() if not self.hbd then self:Refresh() end end) end
     if WorldMapFrame.OnCanvasScaleChanged then hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", function() self:Rescale() end) end
 end
 

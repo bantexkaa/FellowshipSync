@@ -66,6 +66,7 @@ end
 function Combat:Refresh()
     if not self.frame then return end
     local board = BoardById(self.current)
+    self.charList:SetBoard(board.id)
     self.tabs:Select(self.current, true)
     self.title:SetText(board.title .. "  -  " .. UI.SCOPE_TITLES[UI.currentScope] .. (FS:IsWeekMode() and " (This Week)" or ""))
     self.bestiary:SetText("")

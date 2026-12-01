@@ -164,6 +164,14 @@ end
 ---------------------------------------------------------------------------
 
 FS.WHATS_NEW = {
+    ["3.13.4"] = {
+        "Fixed an error when using \"Use Target\" in Deathroll.",
+        "Security: guild notices, polls, events and officer ranks are only accepted straight from the officer who made them, so nobody can post in someone else's name. With a Battle.net password, friends who haven't passed the check can't send you data.",
+        "Leaderboards: each board remembers its own sorting, and the weekly rank arrows no longer mix up different boards.",
+        "Wagers: bets on custom wagers from players with long names now sync correctly, officer questions can be bet on until they're settled, Fellowship Marks stay correct after many bets and everyone sees the same balance, and the officer ranks from Guild > Officers are used.",
+        "Guild bank deposits are no longer counted twice when you reopen the bank later.",
+        "Smaller fixes: item level with Titan's Grip, gathering in non-English clients, guild name right after login, right-clicking the minimap button, and faster map, search and scrolling.",
+    },
     ["3.13.3"] = {
         "Players from your network you haven't heard from in 180 days are now removed at login, so the saved data doesn't grow forever (pinned players and your own characters always stay).",
         "Small robustness fixes from a full code check.",

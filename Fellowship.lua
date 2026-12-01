@@ -104,7 +104,7 @@ end
 function Fellowship:RESURRECT_REQUEST(_, name)
     name = Clean(name)
     if type(name) ~= "string" or name == "" then return end
-    local key = name:find("-", 1, true) and name or (name .. "-" .. (GetRealmName() or ""))
+    local key = name:find("-", 1, true) and name or (name .. "-" .. (FS:GetRealm() or ""))
     local b = self:Bond(key)
     b.rezzes = b.rezzes + 1
 end
@@ -428,6 +428,17 @@ Fellowship.WAGER_STATS = { "kills", "deaths", "quests", "jumps", "fish", "critte
 -- Guild leader or officer? For yourself the game says so directly; for others the
 -- guild roster decides (rank 0 = guild leader, rank 1 = the first officer rank).
 function Fellowship:IsOfficer(charKey)
+    -- Use the officer ranks chosen under Guild > Officers when that's available.
+    local O = FS.Officer
+    if O and O.AmIOfficer and O.IsOfficerName then
+        if not charKey or charKey == FS:GetPlayerKey() then
+            if (IsGuildLeader and IsGuildLeader()) or O:AmIOfficer() then return true end
+        elseif O:IsOfficerName(charKey) then
+            return true
+        elseif O:Member(charKey) then
+            return false
+        end
+    end
     if not charKey or charKey == FS:GetPlayerKey() then
         return (IsGuildLeader and IsGuildLeader()) or (CanGuildPromote and CanGuildPromote())
             or (C_GuildInfo and C_GuildInfo.IsGuildOfficer and C_GuildInfo.IsGuildOfficer()) or false
@@ -555,24 +566,64 @@ function Fellowship:BetsOpen()
     return time() < (tonumber(week.resetAt) or 0) - 86400 -- closes a day before the reset
 end
 
+-- Bets only keep a recent history (60 here, the last 20 are synced), so bets that drop
+-- out of the history are folded into a running total ("carry"). Your carry is synced too,
+-- so everyone sees the same balance for you.
+function Fellowship:Net(b) return -(tonumber(b.amt) or 0) + (self:Payout(b) or 0) end
+
+function Fellowship:MyCarry() return tonumber(FS.db.global.marksCarry) or 0 end
+
+-- What to send: your carry plus every bet older than the last `keep` ones.
+function Fellowship:CarryFor(bets, keep)
+    local carry = self:MyCarry()
+    for i = 1, #bets - keep do carry = carry + self:Net(bets[i]) end
+    return carry
+end
+
 function Fellowship:Balance(owner)
-    local balance = self.START_MARKS
-    for _, b in ipairs(self:AllBets()) do
-        if b.owner == owner then
-            balance = balance - b.amt + (self:Payout(b) or 0)
+    if owner == FS.Tracker:AccountLabel() then
+        local balance = self.START_MARKS + self:MyCarry()
+        for _, b in ipairs(FS.db.global.bets) do balance = balance + self:Net(b) end
+        return balance
+    end
+    -- Someone else: their newest record holds both their carry and their recent bets.
+    local newest
+    for _, rec in pairs(FS.db.global.characters) do
+        if rec.owner == owner and not rec.isMyChar and not rec.isMock and rec.bets
+            and (not newest or (tonumber(rec.lastUpdate) or 0) > (tonumber(newest.lastUpdate) or 0)) then
+            newest = rec
         end
     end
+    local balance = self.START_MARKS + (newest and tonumber(newest.marksCarry) or 0)
+    for _, b in ipairs(newest and newest.bets or {}) do balance = balance + self:Net(b) end
     return balance
 end
 
 function Fellowship:PlaceBet(wagerId, pick, amount)
-    if not self:BetsOpen() then return false, "Betting for this week is closed." end
+    -- Weekly wagers close a day before the reset; an officer's open question stays open until settled.
+    local manualOpen = false
+    for _, c in ipairs(self:CustomWagers()) do
+        if c.id == wagerId and c.kind == "manual" and not c.winner then manualOpen = true break end
+    end
+    if not manualOpen and not self:BetsOpen() then return false, "Betting for this week is closed." end
     if self:MyBet(wagerId) then return false, "You already bet on this question." end
     amount = math.floor(tonumber(amount) or 0)
     if amount <= 0 then return false, "Bet at least 1 mark." end
     if amount > self:Balance(FS.Tracker:AccountLabel()) then return false, "Not enough Fellowship Marks." end
-    table.insert(FS.db.global.bets, { w = wagerId, pick = pick, amt = amount, t = time() })
-    for i = #FS.db.global.bets, 61, -1 do table.remove(FS.db.global.bets, 1) end
+    local bets = FS.db.global.bets
+    table.insert(bets, { w = wagerId, pick = pick, amt = amount, t = time() })
+    -- Keep 60 bets; older settled ones move into the running total. Unsettled ones stay
+    -- (up to 100), so a payout that comes later isn't lost.
+    local i = 1
+    while #bets > 60 and i <= #bets - 1 do
+        local b = bets[i]
+        if self:Payout(b) ~= nil or #bets > 100 then
+            FS.db.global.marksCarry = self:MyCarry() + self:Net(b)
+            table.remove(bets, i)
+        else
+            i = i + 1
+        end
+    end
     return true
 end
 

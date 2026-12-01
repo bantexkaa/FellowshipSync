@@ -95,7 +95,9 @@ function Misc:ShowList(name, top)
         l.frame:SetPoint("TOPLEFT", 14, top)
         l.frame:SetPoint("BOTTOMRIGHT", -12, 10)
     end
-    return self.lists[name]
+    local list = self.lists[name]
+    if list and list.SetBoard then list:SetBoard(self.current == "silly" and ("silly:" .. tostring(self.silly)) or self.current) end
+    return list
 end
 
 function Misc:Records()

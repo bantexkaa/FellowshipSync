@@ -308,7 +308,7 @@ end
 -- Game tooltip: "Met 4 times, first 12 days ago in The Barrens"
 ---------------------------------------------------------------------------
 
-function People:AddTooltip(tt)
+function People:AddTooltip(tt, resize)
     if not FS.db or not tt or not tt.GetUnit then return end
     local set = self:Settings()
     if set.enabled == false or set.tooltip == false then return end
@@ -325,7 +325,7 @@ function People:AddTooltip(tt)
     tt:AddLine((rec.ink and "|cffffd100*|r " or "") .. line, 0.75, 0.85, 1)
     if Interacted(rec) then tt:AddLine(self:HowMet(rec), 0.7, 0.7, 0.7) end
     if rec.note then tt:AddLine("\"" .. rec.note .. "\"", 0.6, 1, 0.6, true) end
-    tt:Show()
+    if resize then tt:Show() end -- older tooltips need a resize; the modern tooltip lays itself out
 end
 
 function People:HookTooltip()
@@ -336,7 +336,7 @@ function People:HookTooltip()
             if tt == GameTooltip then People:AddTooltip(tt) end
         end)
     elseif GameTooltip and GameTooltip.HookScript and (not GameTooltip.HasScript or GameTooltip:HasScript("OnTooltipSetUnit")) then
-        GameTooltip:HookScript("OnTooltipSetUnit", function(tt) People:AddTooltip(tt) end)
+        GameTooltip:HookScript("OnTooltipSetUnit", function(tt) People:AddTooltip(tt, true) end)
     end
 end
 

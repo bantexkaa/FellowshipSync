@@ -28,8 +28,17 @@ function AltMap:Enable()
     self.hbd = LibStub("HereBeDragons-Pins-2.0", true)
     if not WorldMapFrame then return end
     WorldMapFrame:HookScript("OnShow", function() self:Refresh() end)
-    if WorldMapFrame.OnMapChanged then hooksecurefunc(WorldMapFrame, "OnMapChanged", function() self:Refresh() end) end
-    if WorldMapFrame.OnCanvasScaleChanged then hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", function() self:Rescale(); self:UpdateLive(true); self:DrawTrail() end) end
+    -- HereBeDragons already shows each icon on the right map, so a map change only needs
+    -- the things drawn by hand (trail, coordinates); without it, everything is redrawn.
+    if WorldMapFrame.OnMapChanged then
+        hooksecurefunc(WorldMapFrame, "OnMapChanged", function()
+            if self.hbd then self:UpdateLive(true); self:UpdateCoords(); self:DrawTrail() else self:Refresh() end
+        end)
+    end
+    -- Zooming fires every frame: only resize what needs it (the trail keeps its place on the canvas).
+    if WorldMapFrame.OnCanvasScaleChanged then
+        hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", function() self:Rescale(); self:ScaleTrail() end)
+    end
     WorldMapFrame:HookScript("OnHide", function() self:StopLive() end)
     self:StartTrail()
     FS:ScheduleRepeatingTimer(function() self:ShareLiveTick() end, LIVE_SHARE_EVERY)
@@ -463,6 +472,7 @@ function AltMap:StartTrail()
         self.trailWait = TRAIL_EVERY
         self:RecordTrail()
     end)
+    self:UpdateTrailFrame()
 end
 
 local function TrailOn()
@@ -540,7 +550,30 @@ function AltMap:DrawTrailSegment(i, layer, canvas, viewed, w, h, thick)
     line:Show()
 end
 
+-- Line thickness follows the zoom; positions don't need to change.
+function AltMap:ScaleTrail()
+    if not self.trailLines or (self.trailUsed or 0) == 0 then return end
+    local now = GetTime()
+    if self.scaleAt and now - self.scaleAt < 0.1 then
+        if not self.scalePending and C_Timer and C_Timer.After then
+            self.scalePending = true
+            C_Timer.After(0.12, function() self.scalePending = nil; self.scaleAt = nil; self:ScaleTrail() end)
+        end
+        return
+    end
+    self.scaleAt = now
+    local scale = (WorldMapFrame.GetCanvasScale and WorldMapFrame:GetCanvasScale()) or 1
+    local thick = 3 / ((scale and scale > 0) and scale or 1)
+    for i = 1, self.trailUsed do self.trailLines[i]:SetThickness(thick) end
+end
+
+-- The trail recorder only runs while the live view and trail are on.
+function AltMap:UpdateTrailFrame()
+    if self.trailFrame then self.trailFrame:SetShown(TrailOn() == true) end
+end
+
 function AltMap:DrawTrail()
+    self:UpdateTrailFrame()
     self.trailDirty = nil
     local layer, canvas = self:TrailLayer()
     if not layer then return end

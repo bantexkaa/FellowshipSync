@@ -234,6 +234,7 @@ function Comm:BuildPacket(rec, full, isAlt)
             end
         end
         packet.bt = {}
+        packet.mc = FS.Fellowship:CarryFor(rec.bets or {}, 20)
         for i = math.max(1, #(rec.bets or {}) - 19), #(rec.bets or {}) do
             local b = rec.bets[i]
             table.insert(packet.bt, { b.w, b.pick, b.amt, b.t })
@@ -565,16 +566,20 @@ function Comm:SendLive(map, x, y, zone)
     return true
 end
 
+-- Does the name inside a packet belong to the player the game says sent it?
+-- (Forever chat may leave out the surname: "Kima" for "Kima Stormborn".)
+function Comm:SenderIs(sender, name)
+    local from = Str(sender, 80)
+    if not from or not name then return false end
+    local a, b = from:match("^[^%-]+"), name:match("^[^%-]+")
+    return a ~= nil and b ~= nil and (a == b or b:sub(1, #a + 1) == a .. " ")
+end
+
 function Comm:HandleLive(p, distribution, sender, bnetID)
     local name = Str(p.n, 80)
     if not name or name == "" then return end
     -- over the guild channel the game tells us who sent it: the packet's name must match
-    if distribution ~= "BNET" then
-        local from = Str(sender, 80)
-        if not from then return end
-        local a, b = from:match("^[^%-]+"), name:match("^[^%-]+")
-        if not (a and b and (a == b or b:sub(1, #a + 1) == a .. " ")) then return end
-    end
+    if distribution ~= "BNET" and not self:SenderIs(sender, name) then return end
     if FS:IsMe(name) or name == FS:GetPlayerKey() then return end
     if bnetID and not self:MayShareWith(bnetID) then return end
     if p.lv == false then return FS.AltMap:SetPeer(name, nil) end
@@ -654,6 +659,9 @@ function Comm:HandleMessage(message, distribution, sender, bnetID)
     local ts, sq = Num(p.ts) or 0, Num(p.sq) or 0
     local updateKey = name .. ":" .. ts .. ":" .. sq
     if p.rl then self.relayed[updateKey] = true end
+    -- With a network password, Battle.net friends must have passed the password handshake
+    -- (the password check value inside packets alone can be copied from guild chat).
+    if bnetID and self:Protected() and not self:MayShareWith(bnetID) then return end
     if bnetID then self.bnetPeers[bnetID] = time() end
     local s = self.seen[name]
     if s and (ts < s.ts or (ts == s.ts and sq <= s.sq)) then return end
@@ -817,11 +825,13 @@ function Comm:HandleMessage(message, distribution, sender, bnetID)
     local previousRival = rec.rival
     rec.rival = Str(p.rv, 80)
     rec.bets = {}
+    local mc = Num(p.mc)
+    rec.marksCarry = (mc and mc > -1e7 and mc < 1e7) and math.floor(mc) or nil
     if type(p.bt) == "table" then
         for i = 1, math.min(#p.bt, 20) do
             local e = p.bt[i]
-            if type(e) == "table" and Str(e[1], 40) and Str(e[2], 80) and Num(e[3]) and Num(e[3]) > 0 and Num(e[3]) <= 100000 then
-                table.insert(rec.bets, { w = Str(e[1], 40), pick = Str(e[2], 80), amt = math.floor(Num(e[3])), t = Num(e[4]) })
+            if type(e) == "table" and Str(e[1], 80) and Str(e[2], 80) and Num(e[3]) and Num(e[3]) > 0 and Num(e[3]) <= 100000 then
+                table.insert(rec.bets, { w = Str(e[1], 80), pick = Str(e[2], 80), amt = math.floor(Num(e[3])), t = Num(e[4]) })
             end
         end
     end
@@ -860,7 +870,11 @@ function Comm:HandleMessage(message, distribution, sender, bnetID)
             end
         end
     end
-    if p.gd and not p.alt and FS.Officer.Ingest then FS.Officer:Ingest(p.gd, name) end
+    -- Guild tools (notices, polls, events, ranks): only straight from the author over the
+    -- guild channel, where the game itself tells us who sent it. Never relayed, never via Battle.net.
+    if p.gd and not p.alt and not p.rl and distribution == "GUILD" and FS.Officer.Ingest and self:SenderIs(sender, name) then
+        FS.Officer:Ingest(p.gd, name)
+    end
 
     if type(p.ev) == "table" then
         for i = 1, math.min(#p.ev, 8) do
