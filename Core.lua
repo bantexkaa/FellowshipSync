@@ -869,6 +869,8 @@ function FellowshipSync:HandleSlash(input)
         self.Progress:ToggleMini()
     elseif cmd == "setup" then
         self.Setup:Show()
+    elseif cmd == "whatsnew" or cmd == "news" then
+        self.Share:ShowLatestNotes()
     elseif cmd == "altmap" then
         self.AltMap:PrintCheck()
     elseif cmd == "minimap" then
@@ -876,7 +878,7 @@ function FellowshipSync:HandleSlash(input)
         mm.hide = not mm.hide
         self.Extras:UpdateMinimapButton()
     else
-        self:Print("Commands: /fsync, /fsync sync, /fsync test, /fsync clearmock, /fsync wipe, /fsync stats, /fsync legacy, /fsync game, /fsync setup, /fsync session, /fsync mini, /fsync debug, /fsync perf, /fsync minimap, /fsync altmap, /fsync remember [note]")
+        self:Print("Commands: /fsync, /fsync sync, /fsync test, /fsync clearmock, /fsync wipe, /fsync stats, /fsync legacy, /fsync game, /fsync setup, /fsync session, /fsync mini, /fsync debug, /fsync perf, /fsync minimap, /fsync altmap, /fsync remember [note], /fsync whatsnew")
     end
 end
 

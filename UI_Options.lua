@@ -283,6 +283,8 @@ function Options:DrawBasics(scroll, profile, container, group)
     AddHeading(scroll, "Notifications")
     local n = profile.notify
     AddCheck(scroll, "Show toasts", n.toasts, function(v) n.toasts = v end, 420)
+    AddCheck(scroll, "Show \"What's new\" after an update", not FS.db.global.hideWhatsNew,
+        function(v) FS.db.global.hideWhatsNew = not v or nil end, 420)
     AddChoice(scroll, "My level-ups", { { "tens", "Every 10 levels + max" }, { "all", "Every level" }, { "max", "Max level only" }, { "off", "Off" } },
         n.own.level, function(v) n.own.level = v end, 260)
     AddChoice(scroll, "Guild boss kills", { { "first", "Guild firsts only" }, { "all", "Every first kill" }, { "off", "Off" } },
@@ -632,6 +634,8 @@ function Options:DrawNotifications(scroll, n, container, group)
     local redraw = function() self:DrawGroup(container, group) end
 
     AddHeading(scroll, "Toasts")
+    AddCheck(scroll, "Show \"What's new\" after an update (or type /fsync whatsnew any time)", not FS.db.global.hideWhatsNew,
+        function(v) FS.db.global.hideWhatsNew = not v or nil end)
     AddCheck(scroll, "Show toasts (small pop-ups at the top of the screen)", n.toasts, function(v) n.toasts = v; redraw() end)
     if n.toasts then
         AddLabel(scroll, "|cffffd100Your own events|r")

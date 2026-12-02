@@ -281,10 +281,31 @@ function Share:CheckWhatsNew()
     local seen = g.lastVersion
     g.lastVersion = version
     if not seen or seen == version then return end -- fresh install or same version
+    if g.hideWhatsNew then return end -- turned off by the player
     -- This exact version's notes; or, when coming from an older version family, that family's notes.
     local family = version:match("^(%d+%.%d+)") or ""
     local notes = FS.WHATS_NEW[version] or ((seen:match("^(%d+%.%d+)") ~= family) and FS.WHATS_NEW[family]) or nil
-    if not notes then return end
+    if notes then self:ShowWhatsNew(version, notes) end
+end
+
+-- /fsync whatsnew: this version's notes (or the newest there are), whenever you like.
+function Share:ShowLatestNotes()
+    local version = FS.VERSION
+    local family = version:match("^(%d+%.%d+)") or ""
+    local notes = FS.WHATS_NEW[version] or FS.WHATS_NEW[family]
+    if not notes then
+        local best
+        for v in pairs(FS.WHATS_NEW) do
+            local a = { v:match("^(%d+)%.?(%d*)%.?(%d*)") }
+            local key = string.format("%04d%04d%04d", tonumber(a[1]) or 0, tonumber(a[2]) or 0, tonumber(a[3]) or 0)
+            if not best or key > best.key then best = { key = key, v = v } end
+        end
+        if best then version, notes = best.v, FS.WHATS_NEW[best.v] end
+    end
+    if notes then self:ShowWhatsNew(version, notes) end
+end
+
+function Share:ShowWhatsNew(version, notes)
     local f = self.whatsNew
     if not f then
         f = W.Box(UIParent, "panel")
@@ -301,6 +322,12 @@ function Share:CheckWhatsNew()
         f.body:SetWordWrap(true)
         f.ok = W.Button(f, "Got it", 120, 26, function() f:Hide() end)
         f.ok:SetPoint("BOTTOMRIGHT", -16, 14)
+        f.never = W.Button(f, "Don't show again", 150, 26, function()
+            FS.db.global.hideWhatsNew = true
+            f:Hide()
+            FS:Print(T("\"What's new\" won't pop up after updates any more. Turn it back on in Options, or type /fsync whatsnew to read it."))
+        end)
+        f.never:SetPoint("BOTTOMLEFT", 16, 14)
         self.whatsNew = f
     end
     f.title:SetText(string.format(T("What's new in FellowshipSync %s"), version))
