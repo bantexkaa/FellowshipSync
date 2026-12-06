@@ -283,6 +283,8 @@ function Options:DrawBasics(scroll, profile, container, group)
     AddHeading(scroll, "Notifications")
     local n = profile.notify
     AddCheck(scroll, "Show toasts", n.toasts, function(v) n.toasts = v end, 420)
+    AddCheck(scroll, "Show \"What's new\" after an update", not FS.db.global.hideWhatsNew,
+        function(v) FS.db.global.hideWhatsNew = not v or nil end, 420)
     AddChoice(scroll, "My level-ups", { { "tens", "Every 10 levels + max" }, { "all", "Every level" }, { "max", "Max level only" }, { "off", "Off" } },
         n.own.level, function(v) n.own.level = v end, 260)
     AddChoice(scroll, "Guild boss kills", { { "first", "Guild firsts only" }, { "all", "Every first kill" }, { "off", "Off" } },
@@ -514,14 +516,19 @@ function Options:DrawGroup(container, group)
         gear:SetCallback("OnValueChanged", function(_, _, val) profile.shareGear = val end)
         scroll:AddChild(gear)
 
-        local RULES = { "auto", "PvE", "PvP", "HC", "RP" }
-        local RULE_LABELS = { "Detect automatically", "PvE realm", "PvP realm", "Hardcore", "Roleplay" }
+        local RULES = { "auto", "PvE", "PvP", "RP", "RPPvP", "HC" }
+        local RULE_LABELS = { "Detect automatically (Hardcore, otherwise PvE)", "PvE realm", "PvP realm", "RP PvE realm", "RP PvP realm", "Hardcore PvE" }
         local rules = AceGUI:Create("Dropdown")
         rules:SetLabel("My realm ruleset (shown as your badge)")
         rules:SetWidth(260)
         rules:SetList(RULE_LABELS)
         rules:SetValue(IndexOf(RULES, profile.ruleset or "auto"))
-        rules:SetCallback("OnValueChanged", function(_, _, key) profile.ruleset = RULES[key]; FellowshipSync.Tracker:Snapshot() end)
+        rules:SetCallback("OnValueChanged", function(_, _, key)
+            profile.ruleset = RULES[key]
+            -- On WoW: Forever the realm type is part of every character's name in FellowshipSync
+            FellowshipSync:UnifyForeverNames()
+            FellowshipSync.Tracker:Snapshot()
+        end)
         scroll:AddChild(rules)
 
         AddSecret(scroll, "Secret Network Key (only players with the same key see each other)",
@@ -632,6 +639,8 @@ function Options:DrawNotifications(scroll, n, container, group)
     local redraw = function() self:DrawGroup(container, group) end
 
     AddHeading(scroll, "Toasts")
+    AddCheck(scroll, "Show \"What's new\" after an update (or type /fsync whatsnew any time)", not FS.db.global.hideWhatsNew,
+        function(v) FS.db.global.hideWhatsNew = not v or nil end)
     AddCheck(scroll, "Show toasts (small pop-ups at the top of the screen)", n.toasts, function(v) n.toasts = v; redraw() end)
     if n.toasts then
         AddLabel(scroll, "|cffffd100Your own events|r")

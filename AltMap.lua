@@ -484,11 +484,21 @@ AltMap.TrailOn = TrailOn
 function AltMap:RecordTrail()
     if not TrailOn() then return end
     local map, x, y = self:PlayerPos()
-    if not map then self.trailBreak = true return end -- indoors: the line continues from where you come out
+    -- indoors for a while: the line starts again where you come out (a moment without a position is ignored)
+    if not map then
+        self.noPosSince = self.noPosSince or GetTime()
+        if GetTime() - self.noPosSince > 10 then self.trailBreak = true end
+        return
+    end
+    self.noPosSince = nil
     local last = self.trail[#self.trail]
     if last and last.map == map and math.abs(last.x - x) < TRAIL_STEP and math.abs(last.y - y) < TRAIL_STEP then return end
     -- new map, a long jump (hearth, portal, flight path loading) or back from indoors: start a new piece of line
-    local gap = self.trailBreak or not last or last.map ~= map or math.abs(last.x - x) > TRAIL_JUMP or math.abs(last.y - y) > TRAIL_JUMP
+    -- A new piece after a hearth or portal (a long jump on the same map), or crossing into another map
+    -- that can't be lined up with this one.
+    local gap = self.trailBreak or not last
+        or (last.map == map and (math.abs(last.x - x) > TRAIL_JUMP or math.abs(last.y - y) > TRAIL_JUMP))
+        or (last.map ~= map and not self:SameWorld(last.map, map))
     self.trailBreak = nil
     if #self.trail >= TRAIL_MAX then
         table.remove(self.trail, 1)
@@ -499,6 +509,14 @@ function AltMap:RecordTrail()
     if WorldMapFrame and WorldMapFrame:IsShown() then
         if self.trailDirty then self:DrawTrail() else self:DrawTrailSegment(#self.trail) end
     end
+end
+
+-- Can two maps be lined up (a city inside its zone, a zone inside its continent)?
+function AltMap:SameWorld(a, b)
+    if not self.hbdCore then self.hbdCore = LibStub("HereBeDragons-2.0", true) or false end
+    if not self.hbdCore or not self.hbdCore.TranslateZoneCoordinates then return false end
+    local x = self.hbdCore:TranslateZoneCoordinates(0.5, 0.5, a, b, true)
+    return x ~= nil
 end
 
 -- The line layer sits on the map canvas, so it zooms and pans with the map.
@@ -728,6 +746,29 @@ function AltMap:DrawPeers()
     end
 end
 
+-- The trail, for bug reports: pieces, segments drawn, what the map shows.
+function AltMap:TrailCheck()
+    local trail, pieces = self.trail or {}, 0
+    local maps = {}
+    for _, p in ipairs(trail) do
+        if p.gap then pieces = pieces + 1 end
+        maps[p.map] = (maps[p.map] or 0) + 1
+    end
+    local mapList = {}
+    for m, n in pairs(maps) do mapList[#mapList + 1] = m .. ":" .. n end
+    local viewed = WorldMapFrame and WorldMapFrame.GetMapID and WorldMapFrame:GetMapID()
+    local here, x, y = self:PlayerPos()
+    local canvas = WorldMapFrame and WorldMapFrame.GetCanvas and WorldMapFrame:GetCanvas()
+    local layer = self.trailLayer
+    FS:Print(string.format("Trail: %d points in %d pieces (by map %s). Map %s, viewing %s. You: map %s at %s. Lines drawn: %d. Layer %s, level %s, canvas %s x %s, scale %s. Live icon %s.",
+        #trail, pieces, table.concat(mapList, " "), (WorldMapFrame and WorldMapFrame:IsShown()) and "open" or "closed",
+        tostring(viewed), tostring(here), x and string.format("%.1f, %.1f", x * 100, y * 100) or "-", self.trailUsed or 0,
+        layer and (layer:IsVisible() and "visible" or "hidden") or "none", layer and tostring(layer:GetFrameLevel()) or "-",
+        canvas and math.floor(canvas:GetWidth()) or "-", canvas and math.floor(canvas:GetHeight()) or "-",
+        tostring(WorldMapFrame and WorldMapFrame.GetCanvasScale and WorldMapFrame:GetCanvasScale()),
+        (self.livePin and self.livePin:IsShown()) and "shown" or "hidden"))
+end
+
 -- /fsync altmap: what the Alt Map knows (for bug reports)
 function AltMap:PrintCheck()
     local me = FS:GetPlayerKey()
@@ -744,4 +785,5 @@ function AltMap:PrintCheck()
         end
     end
     FS:Print(string.format("%d of your characters have a position; %d icons are drawn.", n, #self:Markers()))
+    self:TrailCheck()
 end

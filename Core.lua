@@ -116,7 +116,7 @@ local DB_VERSION = 3
 FellowshipSync.COMM_PREFIX = "FSYNC_V1"
 -- The version comes from the .toc, where the release packager writes the tag (v3.6.2 -> 3.6.2).
 -- An unpackaged copy still says "@project-version@", so fall back to the number below.
-local FALLBACK_VERSION = "3.13.4"
+local FALLBACK_VERSION = "3.13.5"
 do
     local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
     local v = get and get(addonName or "FellowshipSync", "Version")
@@ -543,9 +543,19 @@ function FellowshipSync:GetRealm()
     if type(saved) == "string" and saved ~= "" then return saved end
     -- last resort: the short form without spaces ("ArgentDawn"); merged with the long form later
     r = GetNormalizedRealmName and GetNormalizedRealmName()
-    if (type(r) ~= "string" or r == "") and UnitFullName then r = select(2, UnitFullName("player")) end
+    -- (On Forever the second part of a full name is the surname, never the realm.)
+    if (type(r) ~= "string" or r == "") and UnitFullName and not self.IS_FOREVER then r = select(2, UnitFullName("player")) end
     if type(r) == "string" and r ~= "" then return r end
+    -- WoW: Forever hides realm names (layers); what's left is the realm type, which is also
+    -- who you can play with. So that's the "realm": PvE, PvP, RP PvE, RP PvP or Hardcore PvE.
+    if self.IS_FOREVER then return self:RealmType() end
     return nil
+end
+
+local REALM_TYPES = { PvE = "PvE", PvP = "PvP", RP = "RP PvE", RPPvP = "RP PvP", HC = "Hardcore PvE" }
+function FellowshipSync:RealmType()
+    local kind = self.Tracker and self.Tracker.RulesetKind and self.Tracker:RulesetKind() or "PvE"
+    return REALM_TYPES[kind] or "PvE"
 end
 
 function FellowshipSync:GetPlayerKey()
@@ -611,6 +621,95 @@ function FellowshipSync:MergeRealmlessCharacters()
     end
     if merged > 0 and self.Touch then self:Touch() end
     return merged
+end
+
+-- WoW: Forever, 3.13.5: one name per character, whatever realm it was saved under
+-- ("Name Surname-CAMWOW EU4 Realm 5 PvE" from the beta, "Name Surname-Surname" from 3.13.1-3.13.4,
+-- "Name Surname-"). Everything is moved to the realm in use now. Same name and class = same character.
+function FellowshipSync:UnifyForeverNames()
+    if not self.IS_FOREVER or not self.db then return 0 end
+    local realm = self:GetRealm()
+    if not realm then return 0 end
+    -- Names that already carry a realm type (another player on a PvP realm, say) stay as they are.
+    local isType = {}
+    for _, t in pairs(REALM_TYPES) do isType[t] = true end
+    local function Canon(key)
+        if type(key) ~= "string" then return key end
+        local name, r = key:match("^([^%-]+)%-(.*)$")
+        if not name or r == realm or isType[r] then return key end
+        return name .. "-" .. realm
+    end
+    local g, moved = self.db.global, 0
+    -- characters
+    local chars = g.characters
+    local keys = {}
+    for key in pairs(chars) do keys[#keys + 1] = key end
+    local myName = self:GetPlayerName()
+    local _, myCls = UnitClass("player")
+    for _, key in ipairs(keys) do
+        local target = Canon(key)
+        local rec = chars[key]
+        -- the character you're playing follows the realm type chosen in Options
+        if type(rec) == "table" and rec.isMyChar and key:match("^([^%-]+)%-") == myName and (not rec.cls or rec.cls == myCls) then
+            target = myName .. "-" .. realm
+        end
+        if target ~= key and type(rec) == "table" then
+            local dst = chars[target]
+            if not dst or not dst.cls or not rec.cls or dst.cls == rec.cls then
+                if dst then MergeInto(dst, rec) else chars[target] = rec; dst = rec end
+                dst.fullName = target
+                chars[key] = nil
+                moved = moved + 1
+            end
+        end
+    end
+    -- People I've Met
+    local people = g.people or {}
+    keys = {}
+    for key in pairs(people) do keys[#keys + 1] = key end
+    for _, key in ipairs(keys) do
+        local target, rec = Canon(key), people[key]
+        if target ~= key and type(rec) == "table" then
+            local dst = people[target]
+            if not dst or (tonumber(rec.last) or 0) > (tonumber(dst.last) or 0) then
+                if dst then rec.met = (rec.met or 0) + (dst.met or 0); rec.ink = rec.ink or dst.ink; rec.note = rec.note or dst.note end
+                people[target] = rec
+            elseif dst then
+                dst.met = (dst.met or 0) + (rec.met or 0); dst.ink = dst.ink or rec.ink; dst.note = dst.note or rec.note
+            end
+            people[target].k = target
+            people[key] = nil
+        end
+    end
+    -- bonds (time together adds up), pins, rival and the news history
+    local bonds = self.db.char.bonds or {}
+    keys = {}
+    for key in pairs(bonds) do keys[#keys + 1] = key end
+    for _, key in ipairs(keys) do
+        local target, b = Canon(key), bonds[key]
+        if target ~= key and type(b) == "table" then
+            local dst = bonds[target]
+            if dst then
+                for k, v in pairs(b) do
+                    if type(v) == "number" and type(dst[k]) == "number" then
+                        dst[k] = (k == "last") and math.max(dst[k], v) or (dst[k] + v)
+                    elseif dst[k] == nil then dst[k] = v end
+                end
+            else
+                bonds[target] = b
+            end
+            bonds[key] = nil
+        end
+    end
+    local pins, seen = self.db.profile.pins or {}, {}
+    for i = #pins, 1, -1 do
+        pins[i] = Canon(pins[i])
+        if seen[pins[i]] then table.remove(pins, i) else seen[pins[i]] = true end
+    end
+    if self.db.char.rival then self.db.char.rival = Canon(self.db.char.rival) end
+    for _, e in ipairs(g.events or {}) do e.who = Canon(e.who) end
+    if moved > 0 and self.Touch then self:Touch() end
+    return moved
 end
 
 -- Every name the game may use for us in chat ("Kima", "Kima Stormborn", "Kima-Realm").
@@ -869,6 +968,8 @@ function FellowshipSync:HandleSlash(input)
         self.Progress:ToggleMini()
     elseif cmd == "setup" then
         self.Setup:Show()
+    elseif cmd == "whatsnew" or cmd == "news" then
+        self.Share:ShowLatestNotes()
     elseif cmd == "altmap" then
         self.AltMap:PrintCheck()
     elseif cmd == "minimap" then
@@ -876,7 +977,7 @@ function FellowshipSync:HandleSlash(input)
         mm.hide = not mm.hide
         self.Extras:UpdateMinimapButton()
     else
-        self:Print("Commands: /fsync, /fsync sync, /fsync test, /fsync clearmock, /fsync wipe, /fsync stats, /fsync legacy, /fsync game, /fsync setup, /fsync session, /fsync mini, /fsync debug, /fsync perf, /fsync minimap, /fsync altmap, /fsync remember [note]")
+        self:Print("Commands: /fsync, /fsync sync, /fsync test, /fsync clearmock, /fsync wipe, /fsync stats, /fsync legacy, /fsync game, /fsync setup, /fsync session, /fsync mini, /fsync debug, /fsync perf, /fsync minimap, /fsync altmap, /fsync remember [note], /fsync whatsnew")
     end
 end
 

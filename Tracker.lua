@@ -596,13 +596,18 @@ end
 -- Building your own character record
 ---------------------------------------------------------------------------
 
-function Tracker:Ruleset(faction)
-    local setting = FS.db.profile.ruleset or "auto"
-    local kind = setting
+-- PvE, PvP, HC (Hardcore), RP (roleplay PvE) or RPPvP. Hardcore is detected; the rest is the
+-- setting in Options (the game doesn't tell addons whether a realm is PvP or roleplay).
+function Tracker:RulesetKind()
+    local setting = FS.db and FS.db.profile.ruleset or "auto"
     if setting == "auto" then
-        kind = (C_GameRules and C_GameRules.IsHardcoreActive and Safe(C_GameRules.IsHardcoreActive)) and "HC" or "PvE"
+        return (C_GameRules and C_GameRules.IsHardcoreActive and Safe(C_GameRules.IsHardcoreActive)) and "HC" or "PvE"
     end
-    return ((faction == "Alliance") and "A" or "H") .. "-" .. kind
+    return setting
+end
+
+function Tracker:Ruleset(faction)
+    return ((faction == "Alliance") and "A" or "H") .. "-" .. self:RulesetKind()
 end
 
 function Tracker:IsHardcore()
@@ -648,6 +653,7 @@ function Tracker:Snapshot()
     if realm and not self.realmlessChecked then
         self.realmlessChecked = true
         FS:MergeRealmlessCharacters()
+        FS:UnifyForeverNames()
     end
     local key = FS:GetPlayerKey()
     local chars = self.db.global.characters
