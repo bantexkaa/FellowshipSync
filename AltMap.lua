@@ -27,7 +27,8 @@ function AltMap:Enable()
     self.pins = {}
     self.hbd = LibStub("HereBeDragons-Pins-2.0", true)
     if not WorldMapFrame then return end
-    WorldMapFrame:HookScript("OnShow", function() self:Refresh() end)
+    WorldMapFrame:HookScript("OnShow", function() self:HookOpenMap(); self:Refresh() end)
+    self:HookOpenMap()
     -- HereBeDragons already shows each icon on the right map, so a map change only needs
     -- the things drawn by hand (trail, coordinates); without it, everything is redrawn.
     if WorldMapFrame.OnMapChanged then
@@ -528,12 +529,68 @@ function AltMap:TrailLayer()
         self.trailLayer:SetAllPoints(canvas)
         self.trailLines = {}
     end
-    self.trailLayer:SetFrameLevel((canvas:GetFrameLevel() or 1) + 2050)
+    local level = (canvas:GetFrameLevel() or 1) + 2050
+    -- OpenMap's stitched art sits high on the canvas: stay above it
+    local om = self:OpenMapStitched()
+    local art = om and om.ArtTopLevel and tonumber(om.ArtTopLevel())
+    if art and art + 5 > level then level = art + 5 end
+    self.trailLayer:SetFrameLevel(math.min(level, 9000))
     return self.trailLayer, canvas
+end
+
+---------------------------------------------------------------------------
+-- OpenMap (popular on WoW: Forever) puts a stitched map of the whole world in the world map
+-- window. Our icons go through HereBeDragons, which OpenMap shows by itself; the trail is drawn on
+-- the canvas by hand, so it follows OpenMap's coordinates (OpenMapAPI, docs/api.md in OpenMap).
+---------------------------------------------------------------------------
+
+-- OpenMapAPI when OpenMap's stitched map is on screen, else nil.
+function AltMap:OpenMapStitched()
+    local om = _G.OpenMapAPI
+    if type(om) ~= "table" or om.major ~= 1 or type(om.IsStitched) ~= "function" then return nil end
+    local ok, on = pcall(om.IsStitched)
+    return (ok and on) and om or nil
+end
+
+function AltMap:HookOpenMap()
+    local om = _G.OpenMapAPI
+    if self.openMapHooked or type(om) ~= "table" or om.major ~= 1 then return end
+    self.openMapHooked = true
+    if om.RegisterCallback then
+        local redraw = function() if WorldMapFrame and WorldMapFrame:IsShown() then self:DrawTrail() end end
+        pcall(om.RegisterCallback, self, "OpenMap_ViewChanged", redraw)
+        pcall(om.RegisterCallback, self, "OpenMap_StitchedChanged", redraw)
+        pcall(om.RegisterCallback, self, "OpenMap_Showing", redraw)
+    end
+    -- Our switches in OpenMap's own menu (and its button tray)
+    if om.RegisterMenuToggle then
+        local set = function() return FS.db.profile.altMap end
+        pcall(om.RegisterMenuToggle, "FellowshipSync", {
+            id = "live", label = FS.W.T("Live view and trail"), section = "FellowshipSync", icon = FS.LOGO,
+            get = function() return set().live == true end,
+            set = function(on) set().live = on and true or false; self:UpdateLive(true); self:DrawTrail() end,
+        })
+        pcall(om.RegisterMenuToggle, "FellowshipSync", {
+            id = "alts", label = FS.W.T("My alts on the map"), section = "FellowshipSync", icon = FS.LOGO,
+            get = function() return set().mine ~= false end,
+            set = function(on) set().mine = on and true or false; self:Refresh() end,
+        })
+    end
 end
 
 -- A trail point on the map you're looking at (zone, continent, world).
 function AltMap:OnViewed(p, viewed)
+    -- On OpenMap's stitched map the canvas shows the map underneath and its neighbours too:
+    -- go through OpenMap's world coordinates, and keep points past the edge.
+    local om = self:OpenMapStitched()
+    if om and om.WorldFromMap and om.MapFromWorld then
+        local ok, u, v = pcall(om.WorldFromMap, p.map, p.x, p.y)
+        if ok and u and v then
+            local ok2, x, y = pcall(om.MapFromWorld, viewed, u, v)
+            if ok2 and x and y and x > -3 and x < 4 and y > -3 and y < 4 then return x, y end
+        end
+        return nil
+    end
     if p.map == viewed then return p.x, p.y end
     if not self.hbdCore then self.hbdCore = LibStub("HereBeDragons-2.0", true) or false end
     if not self.hbdCore or not self.hbdCore.TranslateZoneCoordinates then return nil end

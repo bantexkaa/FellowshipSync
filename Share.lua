@@ -164,6 +164,10 @@ end
 ---------------------------------------------------------------------------
 
 FS.WHATS_NEW = {
+    ["3.13.6"] = {
+        "OpenMap support: the live view's trail now shows on OpenMap's stitched map too, in the right place and above its map art, and follows as you pan and zoom.",
+        "FellowshipSync's switches in OpenMap's own menu: \"Live view and trail\" and \"My alts on the map\" (star them onto OpenMap's button tray).",
+    },
     ["3.13.5"] = {
         "WoW: Forever now hides realm names, so FellowshipSync uses your realm type instead (PvE, PvP, RP PvE, RP PvP or Hardcore PvE). Set it under Options > Network & Sharing > My realm ruleset if you're not on a PvE realm (Hardcore is detected).",
         "Fixed: since 3.13.1 your characters could be saved with their surname as the realm. Old copies (also the ones from the beta realms) are merged automatically, with your People log, bonds and pins.",

@@ -135,13 +135,13 @@ for k, v in pairs({ ["You are here"] = "Du bist hier", ["You"] = "Du", ["Cursor"
     ["Playing for %s this session"] = "In dieser Sitzung seit %s im Spiel", ["Click to open your profile."] = "Klicken, um dein Profil zu öffnen.", ["Live"] = "Live", ["Updated %s"] = "Aktualisiert %s" }) do DE[k] = v end
 for k, v in pairs({ ["People I've Met"] = "Leute, die ich getroffen habe", ["People"] = "Leute", ["Keep"] = "Behalten", ["Stop keeping"] = "Nicht mehr behalten",
     ["Forget"] = "Vergessen", ["Crossed paths"] = "Begegnet", ["Grouped"] = "Gruppiert", ["Traded"] = "Gehandelt", ["Whispered"] = "Geflüstert",
-    ["Killed you"] = "Hat dich getötet", ["Everyone"] = "Alle", ["Kept"] = "Behalten", ["Enemies"] = "Feinde", ["Enemy"] = "Feind" }) do DE[k] = v end
+    ["Killed you"] = "Hat dich getötet", ["Everyone"] = "Alle", ["Kept"] = "Behalten", ["Enemies"] = "Feinde", ["Enemy"] = "Feind", ["Live view and trail"] = "Live-Ansicht und Spur", ["My alts on the map"] = "Meine Twinks auf der Karte" }) do DE[k] = v end
 for k, v in pairs({ ["People I've Met"] = "Mes rencontres", ["People"] = "Rencontres", ["Keep"] = "Garder", ["Stop keeping"] = "Ne plus garder",
     ["Forget"] = "Oublier", ["Crossed paths"] = "Croisé", ["Grouped"] = "Groupé", ["Traded"] = "Échangé", ["Whispered"] = "Chuchoté",
-    ["Killed you"] = "Vous a tué", ["Everyone"] = "Tout le monde", ["Kept"] = "Gardés", ["Enemies"] = "Ennemis", ["Enemy"] = "Ennemi" }) do FR[k] = v end
+    ["Killed you"] = "Vous a tué", ["Everyone"] = "Tout le monde", ["Kept"] = "Gardés", ["Enemies"] = "Ennemis", ["Enemy"] = "Ennemi", ["Live view and trail"] = "Vue en direct et trace", ["My alts on the map"] = "Mes rerolls sur la carte" }) do FR[k] = v end
 for k, v in pairs({ ["People I've Met"] = "Gente que he conocido", ["People"] = "Gente", ["Keep"] = "Guardar", ["Stop keeping"] = "Dejar de guardar",
     ["Forget"] = "Olvidar", ["Crossed paths"] = "Cruzado", ["Grouped"] = "En grupo", ["Traded"] = "Comerciado", ["Whispered"] = "Susurrado",
-    ["Killed you"] = "Te mató", ["Everyone"] = "Todos", ["Kept"] = "Guardados", ["Enemies"] = "Enemigos", ["Enemy"] = "Enemigo" }) do ES[k] = v end
+    ["Killed you"] = "Te mató", ["Everyone"] = "Todos", ["Kept"] = "Guardados", ["Enemies"] = "Enemigos", ["Enemy"] = "Enemigo", ["Live view and trail"] = "Vista en directo y rastro", ["My alts on the map"] = "Mis alters en el mapa" }) do ES[k] = v end
 for k, v in pairs({ ["You are here"] = "Vous êtes ici", ["You"] = "Vous", ["Cursor"] = "Curseur",
     ["Playing for %s this session"] = "En jeu depuis %s cette session", ["Click to open your profile."] = "Cliquez pour ouvrir votre profil.", ["Live"] = "En direct", ["Updated %s"] = "Mis à jour %s" }) do FR[k] = v end
 for k, v in pairs({ ["You are here"] = "Estás aquí", ["You"] = "Tú", ["Cursor"] = "Cursor",
