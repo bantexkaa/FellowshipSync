@@ -116,7 +116,7 @@ local DB_VERSION = 3
 FellowshipSync.COMM_PREFIX = "FSYNC_V1"
 -- The version comes from the .toc, where the release packager writes the tag (v3.6.2 -> 3.6.2).
 -- An unpackaged copy still says "@project-version@", so fall back to the number below.
-local FALLBACK_VERSION = "3.13.6"
+local FALLBACK_VERSION = "3.13.7"
 do
     local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
     local v = get and get(addonName or "FellowshipSync", "Version")
@@ -394,7 +394,7 @@ local defaults = {
         -- Deathmap: skulls on the world map. scope: "solo" | "guild" | "network"
         -- Alt Map: your other characters on the world map. Sharing and seeing shared ones: off by default.
         people = { enabled = true, seen = true, days = 30, tooltip = true },
-        altMap = { mine = true, share = false, showShared = false, live = false, coords = true, trail = true, shareLive = false, showLive = false },
+        altMap = { mine = true, share = false, showShared = false, live = false, liveIcon = false, coords = true, trail = true, shareLive = false, showLive = false },
         deathmap = { worldMap = true, scope = "guild", size = 14, max = 400, days = 0, mode = "skulls", hotGrid = "medium",
                      hcOnly = false, highlightMine = true },
         privacy = {

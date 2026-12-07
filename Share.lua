@@ -164,6 +164,9 @@ end
 ---------------------------------------------------------------------------
 
 FS.WHATS_NEW = {
+    ["3.13.7"] = {
+        "Live view: your own class icon no longer covers the map where you stand (the game's arrow already shows it). Turn it back on in Options > Fellowship > Alt Map if you like it.",
+    },
     ["3.13.6"] = {
         "OpenMap support: the live view's trail now shows on OpenMap's stitched map too, in the right place and above its map art, and follows as you pan and zoom.",
         "FellowshipSync's switches in OpenMap's own menu: \"Live view and trail\" and \"My alts on the map\" (star them onto OpenMap's button tray).",

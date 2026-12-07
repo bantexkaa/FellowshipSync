@@ -391,7 +391,8 @@ function AltMap:UpdateLive(force)
     if not FS.db then return end
     local set = Settings()
     self.liveRef = self.liveRef or {}
-    if set.live ~= true then return self:HideLive() end
+    -- The game's own arrow already shows where you are: our icon on top is optional (off by default).
+    if set.live ~= true or set.liveIcon ~= true then return self:HideLive() end
     local map, x, y = self:PlayerPos()
     if not map then return self:HideLive() end
     local last = self.live
