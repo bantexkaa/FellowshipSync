@@ -116,7 +116,7 @@ local DB_VERSION = 3
 FellowshipSync.COMM_PREFIX = "FSYNC_V1"
 -- The version comes from the .toc, where the release packager writes the tag (v3.6.2 -> 3.6.2).
 -- An unpackaged copy still says "@project-version@", so fall back to the number below.
-local FALLBACK_VERSION = "3.13.7"
+local FALLBACK_VERSION = "3.13.8"
 do
     local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
     local v = get and get(addonName or "FellowshipSync", "Version")
@@ -347,7 +347,6 @@ local defaults = {
         shadow = true,
         officer = { inactiveDays = 14 },
         share = { channel = "guild", prefix = true },
-        unitTooltip = true,            -- guildmates' stats in the game tooltip
         pins = {},                     -- characters pinned to the top of leaderboards
         showPins = true,
         colorblind = false,            -- blue/orange instead of green/red
@@ -393,7 +392,7 @@ local defaults = {
                    fallen = true, levels = false, bounty = true },
         -- Deathmap: skulls on the world map. scope: "solo" | "guild" | "network"
         -- Alt Map: your other characters on the world map. Sharing and seeing shared ones: off by default.
-        people = { enabled = true, seen = true, days = 30, tooltip = true },
+        people = { enabled = true, seen = true, days = 30 },
         altMap = { mine = true, share = false, showShared = false, live = false, liveIcon = false, coords = true, trail = true, shareLive = false, showLive = false },
         deathmap = { worldMap = true, scope = "guild", size = 14, max = 400, days = 0, mode = "skulls", hotGrid = "medium",
                      hcOnly = false, highlightMine = true },
@@ -486,7 +485,6 @@ function FellowshipSync:OnEnable()
     if self.Progress.Enable then self.Progress:Enable() end
     if self.Diag.Enable then self.Diag:Enable() end
     if self.Options.RegisterBlizzard then self.Options:RegisterBlizzard() end
-    if self.Extras.EnableUnitTooltip then self.Extras:EnableUnitTooltip() end
     self:ScheduleTimer(function() if not InCombatLockdown() then self.Share:CheckWhatsNew() end end, 12)
     if self.Games.Enable then self.Games:Enable() end
     -- First time: offer the setup guide a few seconds after login.

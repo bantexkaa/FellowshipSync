@@ -423,18 +423,39 @@ function Tracker:ScanLegacy()
         -- (it can be 0 for Legacy Challenges), so we count the challenges themselves.
         catalog = {}
         local cats = Safe(GetCategoryList) or {}
-        local diag = { categories = #cats, challenges = 0, completed = 0, apiTotal = apiTotal, pointsField = 0 }
+        local diag = { categories = #cats, challenges = 0, completed = 0, apiTotal = apiTotal, pointsField = 0,
+                       dupes = 0, skipped = 0, byCat = {} }
+        local seen = {}
         for _, cat in ipairs(cats) do
+            local catName = GetCategoryInfo and Safe(GetCategoryInfo, cat)
+            catName = (type(catName) == "string" and not FS.IsSecret(catName)) and catName or tostring(cat)
             for i = 1, (Safe(GetCategoryNumAchievements, cat, true) or 0) do
-                local id, name, points, completed, month, day, year, _, _, icon = Safe(GetAchievementInfo, cat, i)
+                local id, name, points, completed, month, day, year, _, flags, icon, _, isGuild, _, _, isStatistic =
+                    Safe(GetAchievementInfo, cat, i)
                 if id and not FS.IsSecret(id) and #catalog < 500 then
-                    diag.challenges = diag.challenges + 1
-                    diag.pointsField = diag.pointsField + (tonumber(points) or 0)
-                    local done = completed and true or false
-                    table.insert(catalog, { id = id, name = name, points = 1, done = done, icon = icon,
-                                            date = (done and tonumber(year)) and time({ year = 2000 + year, month = month, day = day, hour = 12 }) or nil })
-                    maxPoints = maxPoints + 1
-                    if done then earnedPoints = earnedPoints + 1; diag.completed = diag.completed + 1 end
+                    flags = tonumber(flags) or 0
+                    if seen[id] then
+                        -- The same challenge listed under two categories is still one point.
+                        diag.dupes = diag.dupes + 1
+                    elseif isStatistic or isGuild or flags % 2 == 1 then
+                        -- Statistics (flag 0x1) and guild entries are not Legacy Challenges.
+                        seen[id] = true
+                        diag.skipped = diag.skipped + 1
+                    else
+                        seen[id] = true
+                        diag.challenges = diag.challenges + 1
+                        diag.pointsField = diag.pointsField + (tonumber(points) or 0)
+                        local done = completed and true or false
+                        table.insert(catalog, { id = id, name = name, points = 1, done = done, icon = icon, cat = catName,
+                                                pf = tonumber(points) or 0,
+                                                date = (done and tonumber(year)) and time({ year = 2000 + year, month = month, day = day, hour = 12 }) or nil })
+                        maxPoints = maxPoints + 1
+                        if done then
+                            earnedPoints = earnedPoints + 1
+                            diag.completed = diag.completed + 1
+                            diag.byCat[catName] = (diag.byCat[catName] or 0) + 1
+                        end
+                    end
                 end
             end
         end
@@ -467,6 +488,17 @@ function Tracker:PrintLegacyCheck()
     if d then
         FS:Print(string.format("Found %d categories and %d challenges; %d completed. Game's points total: %d (points field sum: %d).",
             d.categories, d.challenges, d.completed, d.apiTotal, d.pointsField))
+        if (d.dupes or 0) > 0 or (d.skipped or 0) > 0 then
+            FS:Print(string.format("Not counted: %d listed twice, %d statistics or guild entries.", d.dupes or 0, d.skipped or 0))
+        end
+        if self.legacyCatalog and d.completed > 0 then
+            FS:Print("Completed challenges counted:")
+            for _, a in ipairs(self.legacyCatalog) do
+                if a.done then
+                    FS:Print(string.format("  [%s] %s (points field %d)", tostring(a.cat), tostring(a.name), a.pf or 0))
+                end
+            end
+        end
         if d.challenges == 0 then
             FS:Print("No challenges were listed yet. Open the Legacy window once, then type /fsync legacy again.")
         end

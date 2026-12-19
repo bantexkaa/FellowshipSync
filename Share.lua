@@ -164,6 +164,10 @@ end
 ---------------------------------------------------------------------------
 
 FS.WHATS_NEW = {
+    ["3.13.8"] = {
+        "FellowshipSync no longer adds anything to the game tooltip when you hover a player: no stats, titles, awards or \"Met 4 times\" lines.",
+        "Legacy Points: a challenge listed in two places now counts once, and statistics no longer count as challenges. Type /fsync legacy to see every challenge that is counted.",
+    },
     ["3.13.7"] = {
         "Live view: your own class icon no longer covers the map where you stand (the game's arrow already shows it). Turn it back on in Options > Fellowship > Alt Map if you like it.",
     },

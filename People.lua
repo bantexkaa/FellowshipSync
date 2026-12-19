@@ -305,42 +305,6 @@ function People:InNetwork(rec)
 end
 
 ---------------------------------------------------------------------------
--- Game tooltip: "Met 4 times, first 12 days ago in The Barrens"
----------------------------------------------------------------------------
-
-function People:AddTooltip(tt, resize)
-    if not FS.db or not tt or not tt.GetUnit then return end
-    local set = self:Settings()
-    if set.enabled == false or set.tooltip == false then return end
-    local ok, _, unit = pcall(tt.GetUnit, tt)
-    if not ok or not unit or IsSecret(unit) then return end
-    local key = self:UnitKey(unit)
-    local rec = key and self:Data()[key]
-    if not rec then return end
-    -- Not worth a line the first time you see someone, unless you kept them.
-    if (rec.met or 0) < 2 and not Interacted(rec) and not rec.ink then return end
-    local W = FS.W
-    local line = string.format(W.T("Met %d times, first %s"), rec.met or 1, W.Plain(W.Ago(rec.first)))
-    if rec.firstZone then line = line .. " " .. W.T("in") .. " " .. rec.firstZone end
-    tt:AddLine((rec.ink and "|cffffd100*|r " or "") .. line, 0.75, 0.85, 1)
-    if Interacted(rec) then tt:AddLine(self:HowMet(rec), 0.7, 0.7, 0.7) end
-    if rec.note then tt:AddLine("\"" .. rec.note .. "\"", 0.6, 1, 0.6, true) end
-    if resize then tt:Show() end -- older tooltips need a resize; the modern tooltip lays itself out
-end
-
-function People:HookTooltip()
-    if self.tooltipHooked then return end
-    self.tooltipHooked = true
-    if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
-        TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tt)
-            if tt == GameTooltip then People:AddTooltip(tt) end
-        end)
-    elseif GameTooltip and GameTooltip.HookScript and (not GameTooltip.HasScript or GameTooltip:HasScript("OnTooltipSetUnit")) then
-        GameTooltip:HookScript("OnTooltipSetUnit", function(tt) People:AddTooltip(tt, true) end)
-    end
-end
-
----------------------------------------------------------------------------
 -- Events
 ---------------------------------------------------------------------------
 
@@ -352,7 +316,6 @@ end
 function People:Enable()
     if self.frame then return end
     self:Tidy()
-    self:HookTooltip()
     local f = CreateFrame("Frame")
     self.frame = f
     for _, e in ipairs({ "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "TRADE_SHOW", "CHAT_MSG_WHISPER",

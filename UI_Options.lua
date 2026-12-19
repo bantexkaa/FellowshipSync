@@ -292,7 +292,6 @@ function Options:DrawBasics(scroll, profile, container, group)
     AddHeading(scroll, "Sharing")
     AddCheck(scroll, "Share with my guild", profile.syncGuild ~= false, function(v) profile.syncGuild = v end, 420)
     AddCheck(scroll, "Share with my Battle.net friends", profile.syncBNet ~= false, function(v) profile.syncBNet = v end, 420)
-    AddCheck(scroll, "Show FellowshipSync stats in the game tooltip", profile.unitTooltip ~= false, function(v) profile.unitTooltip = v end, 420)
 end
 
 function Options:DrawGroup(container, group)
@@ -463,8 +462,6 @@ function Options:DrawGroup(container, group)
         syncGuild:SetCallback("OnValueChanged", function(_, _, val) profile.syncGuild = val end)
         scroll:AddChild(syncGuild)
 
-        AddCheck(scroll, "Show FellowshipSync stats in the game tooltip when I hover guildmates and friends", profile.unitTooltip ~= false,
-            function(v) profile.unitTooltip = v end)
         AddCheck(scroll, "Also share my other characters (their last known stats, at login and hourly)", profile.shareAlts ~= false,
             function(v) profile.shareAlts = v end)
 
@@ -835,8 +832,6 @@ function Options:DrawFellowship(scroll, profile, container, group)
         function(v) pp.enabled = v; peopleRefresh() end, 520)
     AddCheck(scroll, "Also log players I just cross paths with (target, hover or see nearby)", pp.seen ~= false,
         function(v) pp.seen = v end, 520)
-    AddCheck(scroll, "Show \"Met 4 times, first in The Barrens\" in the game tooltip", pp.tooltip ~= false,
-        function(v) pp.tooltip = v end, 520)
     AddChoice(scroll, "Forget people I haven't kept after", {
         { 7, "7 days" }, { 14, "14 days" }, { 30, "30 days" }, { 60, "60 days" }, { 90, "90 days" }, { 365, "1 year" },
     }, tonumber(pp.days) or 30, function(v) pp.days = v; FellowshipSync.People:Tidy(); peopleRefresh() end, 260)
