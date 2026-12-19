@@ -9,7 +9,7 @@ local L = addonTable.L or {}
 
 for _, m in ipairs({ "UI", "W", "Tracker", "Comm", "Dashboard", "Inspector", "Deathlog", "Combat",
                      "Misc", "Profiles", "FactionWar", "Chronicle", "Options", "Extras", "Notify",
-                     "Fellowship", "Deathmap", "FellowshipUI", "Records", "Games", "Setup", "Style", "Officer", "GuildUI", "Share", "Progress", "Diag", "AltMap", "People" }) do
+                     "Fellowship", "Deathmap", "FellowshipUI", "Records", "Games", "Setup", "Style", "Officer", "GuildUI", "Share", "Progress", "Diag", "AltMap", "People", "Tooltip" }) do
     FellowshipSync[m] = FellowshipSync[m] or {}
 end
 
@@ -116,7 +116,7 @@ local DB_VERSION = 3
 FellowshipSync.COMM_PREFIX = "FSYNC_V1"
 -- The version comes from the .toc, where the release packager writes the tag (v3.6.2 -> 3.6.2).
 -- An unpackaged copy still says "@project-version@", so fall back to the number below.
-local FALLBACK_VERSION = "3.13.8"
+local FALLBACK_VERSION = "3.13.9"
 do
     local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
     local v = get and get(addonName or "FellowshipSync", "Version")
@@ -393,6 +393,7 @@ local defaults = {
         -- Deathmap: skulls on the world map. scope: "solo" | "guild" | "network"
         -- Alt Map: your other characters on the world map. Sharing and seeing shared ones: off by default.
         people = { enabled = true, seen = true, days = 30 },
+        tooltip = { enabled = false, who = "all", combat = false, header = true, spacer = true, layout = "rows", maxTitles = 2 },
         altMap = { mine = true, share = false, showShared = false, live = false, liveIcon = false, coords = true, trail = true, shareLive = false, showLive = false },
         deathmap = { worldMap = true, scope = "guild", size = 14, max = 400, days = 0, mode = "skulls", hotGrid = "medium",
                      hcOnly = false, highlightMine = true },
@@ -480,6 +481,7 @@ function FellowshipSync:OnEnable()
     self.Notify:QuietChatOnce()
     self:PruneStaleCharacters()
     self.People:Enable()
+    self.Tooltip:Enable()
     if self.db.profile.notify.announce then self.Notify:WatchChat() end
     if self.Officer.Enable then self.Officer:Enable() end
     if self.Progress.Enable then self.Progress:Enable() end

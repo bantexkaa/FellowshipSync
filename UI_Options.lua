@@ -51,6 +51,7 @@ function Options:Build(parentFrame)
         { text = FellowshipSync.W.T("Cosmetics & UI"), value = "cosmetics" },
         { text = FellowshipSync.W.T("Notifications"),  value = "notify" },
         { text = FellowshipSync.W.T("Fellowship"),     value = "fellowship" },
+        { text = FellowshipSync.W.T("Tooltip"),        value = "tooltip" },
         { text = FellowshipSync.W.T("Network & Sharing"), value = "network" },
         { text = FellowshipSync.W.T("Data Privacy"),   value = "privacy" },
         { text = FellowshipSync.W.T("Profiles"),       value = "profiles" },
@@ -292,6 +293,10 @@ function Options:DrawBasics(scroll, profile, container, group)
     AddHeading(scroll, "Sharing")
     AddCheck(scroll, "Share with my guild", profile.syncGuild ~= false, function(v) profile.syncGuild = v end, 420)
     AddCheck(scroll, "Share with my Battle.net friends", profile.syncBNet ~= false, function(v) profile.syncBNet = v end, 420)
+    AddHeading(scroll, "Tooltip")
+    local tip = FellowshipSync.Tooltip:Settings()
+    AddCheck(scroll, "Add FellowshipSync lines to the game tooltip (design them under Advanced > Tooltip)", tip.enabled,
+        function(v) tip.enabled = v end)
 end
 
 function Options:DrawGroup(container, group)
@@ -451,6 +456,9 @@ function Options:DrawGroup(container, group)
 
     elseif group == "fellowship" then
         self:DrawFellowship(scroll, profile, container, group)
+
+    elseif group == "tooltip" then
+        self:DrawTooltip(scroll, container, group)
 
     elseif group == "network" then
         AddHeading(scroll, "Guild Sync")
@@ -894,4 +902,61 @@ function Options:DrawFellowship(scroll, profile, container, group)
     scroll:AddChild(max)
     AddCheck(scroll, "Hardcore final deaths only", d.hcOnly, function(v) d.hcOnly = v; refresh() end, 300)
     AddCheck(scroll, "Highlight my own deaths in gold", d.highlightMine ~= false, function(v) d.highlightMine = v; refresh() end, 300)
+end
+
+---------------------------------------------------------------------------
+-- Tooltip designer: pick lines, order them, choose the look; live preview.
+---------------------------------------------------------------------------
+
+function Options:DrawTooltip(scroll, container, group)
+    local T = FellowshipSync.Tooltip
+    local set = T:Settings()
+    local preview
+    local sample = T:SampleRecord()
+    local function Update()
+        if preview then preview:SetText(T:PreviewText(sample, nil)) end
+    end
+    local function Redraw() self:DrawGroup(container, group) end
+
+    AddHeading(scroll, "Game Tooltip")
+    AddLabel(scroll, "Choose what FellowshipSync adds when you hover a player. Nothing is added until you turn it on.")
+    AddCheck(scroll, "Add FellowshipSync lines to the game tooltip", set.enabled, function(v) set.enabled = v end, 420)
+    AddCheck(scroll, "Also in combat", set.combat == true, function(v) set.combat = v end, 200)
+    AddChoice(scroll, "Show for", { { "all", "Everyone I sync with" }, { "guild", "Guildmates only" } },
+        set.who or "all", function(v) set.who = v end, 220)
+    AddChoice(scroll, "Layout", { { "rows", "Two columns (label | value)" }, { "inline", "One line each (Label: value)" } },
+        set.layout or "rows", function(v) set.layout = v; Update() end, 240)
+    AddChoice(scroll, "Titles shown", { { 1, "1" }, { 2, "2" }, { 3, "3" }, { 0, "All" } },
+        tonumber(set.maxTitles) or 2, function(v) set.maxTitles = v; Update() end, 140)
+    AddCheck(scroll, "\"FellowshipSync\" heading", set.header ~= false, function(v) set.header = v; Update() end, 220)
+    AddCheck(scroll, "Empty line above", set.spacer ~= false, function(v) set.spacer = v end, 200)
+
+    AddHeading(scroll, "Lines (top to bottom)")
+    for _, id in ipairs(T:Order()) do
+        local isStat = id:find("^stat:") ~= nil
+        local cb = AddCheck(scroll, T:Label(id), T:IsOn(id), function(v) T:SetOn(id, v); Update() end, 300)
+        if isStat then cb:SetLabel(T:Label(id) .. " |cff999999(stat)|r") end
+        AddButton(scroll, "Up", 60, function() T:Move(id, -1); Redraw() end)
+        AddButton(scroll, "Down", 70, function() T:Move(id, 1); Redraw() end)
+        if isStat then AddButton(scroll, "Remove", 90, function() T:Remove(id); Redraw() end) end
+        local gap = AceGUI:Create("Label")
+        gap:SetFullWidth(true)
+        gap:SetText("")
+        scroll:AddChild(gap)
+    end
+
+    -- Any stat can be added as its own line.
+    local have, stats = {}, {}
+    for _, id in ipairs(T:Order()) do have[id] = true end
+    for key, def in pairs(FellowshipSync.STATS) do
+        if not have["stat:" .. key] then table.insert(stats, { key, FellowshipSync.W.T(def.label or key) }) end
+    end
+    table.sort(stats, function(a, b) return a[2] < b[2] end)
+    if #stats > 0 then
+        AddChoice(scroll, "Add a stat line", stats, nil, function(key) T:AddStat(key); Redraw() end, 300)
+    end
+
+    AddHeading(scroll, "Preview")
+    preview = AddLabel(scroll, "")
+    Update()
 end
