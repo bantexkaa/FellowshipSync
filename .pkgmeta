@@ -3,6 +3,11 @@
 package-as: FellowshipSync
 enable-nolib-creation: no
 
+# CurseForge shows this file as the release changelog (instead of the commit messages).
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
 externals:
   Libs/Ace3: https://repos.wowace.com/wow/ace3/trunk
   Libs/LibDeflate: https://github.com/SafeteeWoW/LibDeflate.git
