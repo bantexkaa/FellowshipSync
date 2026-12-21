@@ -298,7 +298,8 @@ end
 function Extras:BuildTicker(parent)
     local bar = W.Box(parent, "header", true)
     bar:SetPoint("BOTTOMLEFT", 184, 8) -- right of the Share / Export buttons
-    bar:SetSize(560, 22)
+    bar:SetPoint("BOTTOMRIGHT", -296, 8) -- up to the status text
+    bar:SetHeight(22)
     self.tickerBar = bar
     local label = W.Text(bar, "GameFontNormalSmall")
     label:SetPoint("LEFT", 8, 0)

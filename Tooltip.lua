@@ -176,7 +176,7 @@ function Tooltip:Lines(rec, person)
                     label, value, hex = def.label, FS.W.Plain(FS.W.FormatStat(key, v)), "ffffff"
                 end
             end
-            if label and value then table.insert(out, { label, value, hex or "ffffff" }) end
+            if label and value then table.insert(out, { FS.W.T(label), value, hex or "ffffff" }) end
         end
     end
     return out
@@ -206,7 +206,7 @@ end
 function Tooltip:PreviewText(rec, person)
     local set = self:Settings()
     local lines = self:Lines(rec, person)
-    if #lines == 0 then return "|cff999999(No lines to show for this player.)|r" end
+    if #lines == 0 then return "|cff999999" .. FS.W.T("(No lines to show for this player.)") .. "|r" end
     local out = {}
     if set.header ~= false then table.insert(out, "|cffffd100Fellowship|r|cffffffffSync|r") end
     for _, line in ipairs(lines) do
@@ -241,14 +241,18 @@ function Tooltip:AddUnit(tt, resize)
     if not ok or not unit or IsSecret(unit) then return end
     local okP, isPlayer = pcall(UnitIsPlayer, unit)
     if not okP or IsSecret(isPlayer) or not isPlayer then return end
-    if UnitIsUnit and UnitIsUnit(unit, "player") then return end
+    local okMe, isMe = pcall(UnitIsUnit, unit, "player")
+    if okMe and not IsSecret(isMe) and isMe then return end
 
     local key = FS.Fellowship and FS.Fellowship.MemberKey and FS.Fellowship:MemberKey(unit)
     local rec = key and FS.db.global.characters[key]
     if rec and (rec.isMock or rec.isMyChar) then rec = nil end
-    if rec and set.who == "guild" then
-        local myGuild = GetGuildInfo and GetGuildInfo("player")
-        if not myGuild or rec.guildName ~= myGuild then rec = nil end
+    if set.who == "guild" then
+        -- their guild as the game shows it, or as they last synced it when the game hides it
+        local okG, guild = pcall(GetGuildInfo, unit)
+        if not okG or IsSecret(guild) then guild = rec and rec.guildName end
+        local myGuild = FS:MyGuildName()
+        if not myGuild or guild ~= myGuild then return end
     end
     local person
     if FS.People and FS.People.UnitKey then

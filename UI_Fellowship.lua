@@ -686,6 +686,15 @@ end
 
 local Games = FS.Games
 
+function View:Relayout(width)
+    if not self.dr then return end
+    local half = (width - 28 - 12) / 2
+    self.dr:SetWidth(half)
+    self.dr.status:SetWidth(half - 24)
+    self.dr.log:SetWidth(half - 24)
+    self.raffleCard:SetWidth(half)
+end
+
 function View:BuildGames(f)
     local p = Pane(self, "games", f)
     local half = (1010 - 28 - 12) / 2
@@ -749,6 +758,7 @@ function View:BuildGames(f)
     r.title = W.Text(r, "GameFontNormalLarge")
     r.title:SetPoint("TOPLEFT", 12, -10)
     r.title:SetText("Raffle Wheel")
+    self.raffleCard = r
     r.help = W.Text(r, "GameFontDisableSmall")
     r.help:SetPoint("TOPLEFT", r.title, "BOTTOMLEFT", 0, -4)
     r.help:SetText("Players join by typing the keyword in chat. Collect the ticket price yourself.")

@@ -363,6 +363,8 @@ function W.SubTabs(parent, items, width, onSelect, height)
     height = height or 24
     local bar = W.Box(parent, "header", true)
     bar:SetSize(width, height + 8)
+    W.subTabBars = W.subTabBars or {}
+    if width >= 900 then table.insert(W.subTabBars, bar) end -- full-width strips grow with the window
     bar.topLine = bar:CreateTexture(nil, "OVERLAY")
     bar.topLine:SetPoint("TOPLEFT")
     bar.topLine:SetPoint("TOPRIGHT")
@@ -384,6 +386,16 @@ function W.SubTabs(parent, items, width, onSelect, height)
         btn:SetPoint("LEFT", bar, "LEFT", 4 + (i - 1) * (w + gap), -1)
         btn.id = item.id
         bar.buttons[i] = btn
+    end
+    function bar:Stretch(extra) -- extra = how much wider the window is than its smallest size
+        local total = width + math.max(0, extra)
+        local bw = (total - 8 - gap * (#items - 1)) / #items
+        self:SetWidth(total)
+        for i, btn in ipairs(self.buttons) do
+            btn:SetWidth(bw)
+            btn:ClearAllPoints()
+            btn:SetPoint("LEFT", self, "LEFT", 4 + (i - 1) * (bw + gap), -1)
+        end
     end
     function bar:Select(id, silent)
         self.current = id

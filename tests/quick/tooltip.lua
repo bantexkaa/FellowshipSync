@@ -45,7 +45,10 @@ check(#doubles == 0 and lines[1]:find("Nemesis:"), "inline layout")
 set.layout, set.header, set.spacer = "rows", true, true
 
 -- guild only
+local oldGuild = GetGuildInfo
+GetGuildInfo = function(u) if u == "mouseover" then return "Other Guild" end return oldGuild(u) end
 set.who = "guild"; hover(); check(#doubles == 0, "guild only hides other guilds")
+GetGuildInfo = oldGuild
 set.who = "all"
 
 -- combat

@@ -253,6 +253,10 @@ function Tracker:Enable()
     -- Classic Era, TBC and Mists: exact kills, damage and killers from the combat log.
     if self.CombatLog and self.CombatLog.Enable then self.useCombatLog = self.CombatLog:Enable() end
 
+    -- Before the first save: is this character new to FellowshipSync? (see FirstReading)
+    local c = self.db.char
+    if not c.statSeen then c.statSeen = { all = c.milestonesInit and true or nil } end
+
     self:InstallHooks()
     FS:ScheduleRepeatingTimer(function() self:Tick() end, 1)
     FS:ScheduleRepeatingTimer(function() self:Snapshot(); FS:RefreshUIIfShown() end, 60)
@@ -383,11 +387,31 @@ function Tracker:DiscoverStatistics()
     return ids
 end
 
+-- The game's own lifetime numbers (statistics, /played) can arrive a while after the first save on a
+-- character FellowshipSync has never seen. That jump is history, not something you did this week, so
+-- the week's starting point moves along and milestones start quietly from there.
+function Tracker:FirstReading(key, value)
+    local c = self.db.char
+    if not c.statSeen then c.statSeen = { all = c.milestonesInit and true or nil } end
+    if c.statSeen.all or c.statSeen[key] then return end
+    c.statSeen[key] = true
+    local jump = value - (tonumber(c.stats[key]) or 0)
+    if jump <= 0 then return end
+    local week = c.week
+    if week and week.base and (tonumber(week.resetAt) or 0) > 0 then
+        week.base[key] = (tonumber(week.base[key]) or 0) + jump
+    end
+    if c.milestones then c.milestones[key] = nil end
+    local acc = FS.db.global.accMilestones
+    if acc and acc[FS.GAME] then acc[FS.GAME][key] = nil end
+end
+
 function Tracker:UpdateStatistics()
     if not GetStatistic or InCombatLockdown() then return end
     local st = self:Stats()
     for key, id in pairs(self:DiscoverStatistics()) do
         local value = ParseStatistic(Safe(GetStatistic, id), MONEY_STATS[key])
+        if value then self:FirstReading(key, value) end
         if value and value > (tonumber(st[key]) or 0) then st[key] = value end
     end
 end
@@ -666,6 +690,9 @@ function Tracker:Snapshot()
     self:RecordPosition()
     if not self.db then return end
     self:UpdateStatistics()
+    -- /played is only asked for at login: count on from there, so this session is included.
+    local played = self:PlayedNow()
+    if played then self:Stats().playtime = math.max(tonumber(self:Stats().playtime) or 0, math.floor(played)) end
     -- Rescan at least once a minute: challenge data may arrive after login, and completing
     -- a Legacy Challenge doesn't always fire the achievement event.
     if not self.legacyEarned or time() - (self.legacyScanAt or 0) >= 60 or (self.legacyTotal or 0) == 0 then self:ScanLegacy() end
@@ -1618,6 +1645,7 @@ function Tracker:TIME_PLAYED_MSG(_, total, atLevel)
     if IsSecret(total) then return end
     total, atLevel = tonumber(total), tonumber(atLevel)
     if not total then return end
+    self:FirstReading("playtime", math.floor(total))
     self:Stats().playtime = math.floor(total)
     -- Keep a played-time clock running from here, for timing level-ups exactly.
     self.playedBase, self.playedAt = total, GetTime()

@@ -116,7 +116,7 @@ local DB_VERSION = 3
 FellowshipSync.COMM_PREFIX = "FSYNC_V1"
 -- The version comes from the .toc, where the release packager writes the tag (v3.6.2 -> 3.6.2).
 -- An unpackaged copy still says "@project-version@", so fall back to the number below.
-local FALLBACK_VERSION = "3.13.9"
+local FALLBACK_VERSION = "3.13.10"
 do
     local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
     local v = get and get(addonName or "FellowshipSync", "Version")
@@ -480,6 +480,10 @@ function FellowshipSync:OnEnable()
     if self.AltMap.Enable then self.AltMap:Enable() end
     self.Notify:QuietChatOnce()
     self:PruneStaleCharacters()
+    for _, e in ipairs(self.db.global.events) do -- events saved with a future date (see AddEvent)
+        if (tonumber(e.t) or 0) > time() + 300 then e.t = time() end
+    end
+    table.sort(self.db.global.events, function(a, b) return (tonumber(a.t) or 0) > (tonumber(b.t) or 0) end)
     self.People:Enable()
     self.Tooltip:Enable()
     if self.db.profile.notify.announce then self.Notify:WatchChat() end
@@ -823,6 +827,23 @@ local function BuildAccounts(chars)
 end
 FellowshipSync.BuildAccounts = BuildAccounts
 
+-- Your guild's name; false when you're not in one, nil when the game hasn't told us yet.
+function FellowshipSync:MyGuildName()
+    if not IsInGuild() then self.knownGuild = nil return false end
+    local g = GetGuildInfo and GetGuildInfo("player")
+    if type(g) == "string" and not IsSecret(g) and g ~= "" then self.knownGuild = g end
+    return self.knownGuild
+end
+
+-- Still a guildmate? People who left, and members of a guild you were in before, are not.
+local function IsGuildmate(d, myGuild)
+    if d.isMyChar or (d.isMock and d.inGuild) then return true end
+    if not d.inGuild or myGuild == false then return false end
+    return myGuild == nil or d.guildName == nil or d.guildName == myGuild
+end
+
+function FellowshipSync:IsGuildmate(rec) return IsGuildmate(rec, self:MyGuildName()) end
+
 -- scope: "solo" | "guild" | "network" | "netaccs"
 function FellowshipSync:GetFilteredCharacters(scope)
     local result = {}
@@ -842,10 +863,12 @@ function FellowshipSync:GetFilteredCharacters(scope)
         return result
     end
 
+    local myGuild
+    if scope == "guild" then myGuild = self:MyGuildName() end
     for name, d in pairs(chars) do
         d.fullName = name
         if (scope == "solo" and d.isMyChar)
-            or (scope == "guild" and (d.inGuild or d.isMyChar))
+            or (scope == "guild" and IsGuildmate(d, myGuild))
             or (scope == "network") then
             table.insert(result, d)
         end
@@ -883,6 +906,8 @@ function FellowshipSync:AddEvent(ev, fromNetwork)
     ev.t = tonumber(ev.t) or time()
     -- Identity includes the value too: two level-ups in the same second are two events.
     ev.id = ev.id or (ev.who .. ":" .. ev.t .. ":" .. ev.kind .. ":" .. tostring(ev.a or "") .. ":" .. tostring(ev.v or ""))
+    -- Sent by someone whose clock is ahead: count it as now (the id above keeps the original date).
+    if ev.t > time() + 300 then ev.t = time() end
     local events = self.db.global.events
     for _, e in ipairs(events) do
         if e.id == ev.id then return end

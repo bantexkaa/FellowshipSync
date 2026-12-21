@@ -167,7 +167,7 @@ end
 local function AddChoice(scroll, label, choices, current, onChange, width)
     local list, index = {}, 1
     for i, c in ipairs(choices) do
-        list[i] = c[2]
+        list[i] = FellowshipSync.W.T(c[2])
         if c[1] == current then index = i end
     end
     local dd = AceGUI:Create("Dropdown")
@@ -238,7 +238,7 @@ function Options:ApplyMode(silent)
     self.modeButton.text:SetText(FellowshipSync.W.T(simple and "Show all settings (Advanced)" or "Show fewer settings (Simple)"))
     self.modeButton:SetActive(simple)
     self.modeText:SetText(FellowshipSync.W.T(simple and "You're seeing the most-used settings."
-        or "You're seeing all settings, in seven tabs."))
+        or "You're seeing all settings, in tabs."))
     if simple then self.currentGroup = "basics"
     elseif self.currentGroup == "basics" or not self.currentGroup then self.currentGroup = "cosmetics" end
     if not silent then self.tabGroup:SelectTab(self.currentGroup) end
@@ -935,7 +935,7 @@ function Options:DrawTooltip(scroll, container, group)
     for _, id in ipairs(T:Order()) do
         local isStat = id:find("^stat:") ~= nil
         local cb = AddCheck(scroll, T:Label(id), T:IsOn(id), function(v) T:SetOn(id, v); Update() end, 300)
-        if isStat then cb:SetLabel(T:Label(id) .. " |cff999999(stat)|r") end
+        if isStat then cb:SetLabel(FellowshipSync.W.T(T:Label(id)) .. " |cff999999(stat)|r") end
         AddButton(scroll, "Up", 60, function() T:Move(id, -1); Redraw() end)
         AddButton(scroll, "Down", 70, function() T:Move(id, 1); Redraw() end)
         if isStat then AddButton(scroll, "Remove", 90, function() T:Remove(id); Redraw() end) end

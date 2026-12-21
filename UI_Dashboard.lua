@@ -3,7 +3,7 @@ local FS = addonTable.FellowshipSync
 local Dashboard = FS.Dashboard
 local UI, W = FS.UI, FS.W
 
-local CARD_H, GAP, COLS, ROWS = 148, 10, 3, 5
+local CARD_H, GAP, MIN_COLS, CARD_MIN_W, ROWS = 148, 10, 3, 310, 5
 
 local function WidgetState(scope)
     local all = FS.db.profile.hofWidgets
@@ -47,7 +47,8 @@ end
 function Dashboard:BuildBanner(f)
     local b = W.Box(f, "accent")
     b:SetPoint("TOPLEFT", 14, -82)
-    b:SetSize(980, 100)
+    b:SetPoint("TOPRIGHT", -16, -82)
+    b:SetHeight(100)
     self.banner = b
 
     -- Row 1: title. Row 2: the four summary pills. Row 3: quick-inspect buttons.
@@ -94,7 +95,7 @@ function Dashboard:RefreshBanner(chars)
     for i, p in ipairs(b.pills) do p.text:SetText(pills[i]) end
 
     FS:SortByStat(chars, "gs")
-    local x, maxX = 70, 960
+    local x, maxX = 70, math.max(960, (b:GetWidth() or 0) - 20)
     for i, c in ipairs(chars) do
         local btn = b.charButtons[i]
         if not btn then
@@ -306,6 +307,7 @@ function Dashboard:Refresh()
 
     local width = math.max(600, (self.scroll:GetWidth() or 960))
     self.grid:SetWidth(width)
+    local COLS = math.max(MIN_COLS, math.floor((width + GAP) / (CARD_MIN_W + GAP))) -- a wider window fits more per row
     local cardW = (width - GAP * (COLS - 1)) / COLS
     local font, size = W.FontPath(), math.max(10, W.TextSize() - 1)
 

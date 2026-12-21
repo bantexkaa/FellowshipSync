@@ -20,6 +20,7 @@ TBC Anniversary, MoP Classic), each loaded through its own .toc.
 | altmap, livemap | Alt Map icons, live view, trail, OpenMap |
 | legacy | Legacy Points: duplicates and statistics not counted |
 | tooltip | the tooltip designer: lines, order, stats, layout, who, combat, options page |
+| review | the 3.13.10 fixes: who may send what, guild view, weekly playtime, guild tools, Deathroll names |
 | quietchat, whatsnew, fixes | chat announcements off by default, What's new, earlier bug fixes |
 | fuzz | broken, fake and spoofed sync packets |
 | lint | no test-only calls in addon code |

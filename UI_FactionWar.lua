@@ -116,6 +116,21 @@ function FactionWar:Build(parent)
     end
 end
 
+function FactionWar:Relayout(width)
+    local colW = (width - 28 - 12) / 2
+    for i, row in ipairs(self.rows) do
+        local col, rowIndex = (i - 1) % 2, math.floor((i - 1) / 2)
+        row:SetWidth(colW)
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", 14 + col * (colW + 12), -134 - rowIndex * 86)
+        row.barWidth = colW - 24
+        if row.hPct then
+            row.hBar:SetWidth(math.max(1, row.barWidth * row.hPct))
+            row.aBar:SetWidth(math.max(1, row.barWidth * (1 - row.hPct)))
+        end
+    end
+end
+
 local function Aggregate(chars, cat)
     local out = { Horde = { sum = 0, count = 0 }, Alliance = { sum = 0, count = 0 } }
     if cat.mode == "account" then
@@ -194,6 +209,7 @@ function FactionWar:Refresh()
         local h, a = agg.Horde.sum, agg.Alliance.sum
         local total = h + a
         local hPct = total > 0 and h / total or 0.5
+        row.hPct = hPct
         row.hBar:SetWidth(math.max(1, row.barWidth * hPct))
         row.aBar:SetWidth(math.max(1, row.barWidth * (1 - hPct)))
         local def = FS.STATS[cat.key]

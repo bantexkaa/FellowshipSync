@@ -119,11 +119,11 @@ for k, v in pairs({ ["Progress"] = "Progreso", ["Session"] = "Sesión", ["Goals"
     ["Share Session"] = "Compartir sesión", ["Play-Time Calendar"] = "Calendario de juego" }) do ES[k] = v end
 
 DE["You're seeing the most-used settings."] = "Du siehst die meistgenutzten Einstellungen."
-DE["You're seeing all settings, in seven tabs."] = "Du siehst alle Einstellungen, in sieben Reitern."
+DE["You're seeing all settings, in tabs."] = "Du siehst alle Einstellungen, in Reitern."
 FR["You're seeing the most-used settings."] = "Vous voyez les réglages les plus utilisés."
-FR["You're seeing all settings, in seven tabs."] = "Vous voyez tous les réglages, en sept onglets."
+FR["You're seeing all settings, in tabs."] = "Vous voyez tous les réglages, par onglets."
 ES["You're seeing the most-used settings."] = "Estás viendo los ajustes más usados."
-ES["You're seeing all settings, in seven tabs."] = "Estás viendo todos los ajustes, en siete pestañas."
+ES["You're seeing all settings, in tabs."] = "Estás viendo todos los ajustes, en pestañas."
 
 for k, v in pairs({ ["Last played here %s"] = "Zuletzt hier gespielt %s", ["Shared by %s"] = "Geteilt von %s",
     ["Click to open their profile."] = "Klicken, um das Profil zu öffnen.", ["Alt Map"] = "Twink-Karte" }) do DE[k] = v end
@@ -146,6 +146,53 @@ for k, v in pairs({ ["You are here"] = "Vous êtes ici", ["You"] = "Vous", ["Cur
     ["Playing for %s this session"] = "En jeu depuis %s cette session", ["Click to open your profile."] = "Cliquez pour ouvrir votre profil.", ["Live"] = "En direct", ["Updated %s"] = "Mis à jour %s" }) do FR[k] = v end
 for k, v in pairs({ ["You are here"] = "Estás aquí", ["You"] = "Tú", ["Cursor"] = "Cursor",
     ["Playing for %s this session"] = "Jugando desde hace %s en esta sesión", ["Click to open your profile."] = "Haz clic para abrir tu perfil.", ["Live"] = "En directo", ["Updated %s"] = "Actualizado %s" }) do ES[k] = v end
+
+-- 3.13.10: the tooltip designer. Words that already had a translation keep it.
+for _, row in ipairs({
+    { "Tooltip", "Tooltip", "Infobulle", "Tooltip" },
+    { "Game Tooltip", "Spiel-Tooltip", "Infobulle du jeu", "Tooltip del juego" },
+    { "Choose what FellowshipSync adds when you hover a player. Nothing is added until you turn it on.", "Wähle, was FellowshipSync hinzufügt, wenn du mit der Maus auf einen Spieler zeigst. Nichts wird hinzugefügt, bis du es einschaltest.", "Choisissez ce que FellowshipSync ajoute quand vous survolez un joueur. Rien n'est ajouté tant que vous ne l'activez pas.", "Elige qué añade FellowshipSync al pasar el ratón sobre un jugador. No se añade nada hasta que lo actives." },
+    { "Add FellowshipSync lines to the game tooltip", "FellowshipSync-Zeilen im Spiel-Tooltip anzeigen", "Ajouter les lignes de FellowshipSync à l'infobulle du jeu", "Añadir líneas de FellowshipSync al tooltip del juego" },
+    { "Add FellowshipSync lines to the game tooltip (design them under Advanced > Tooltip)", "FellowshipSync-Zeilen im Spiel-Tooltip anzeigen (gestalten unter Erweitert > Tooltip)", "Ajouter les lignes de FellowshipSync à l'infobulle du jeu (à personnaliser dans Avancé > Infobulle)", "Añadir líneas de FellowshipSync al tooltip del juego (diséñalas en Avanzado > Tooltip)" },
+    { "Also in combat", "Auch im Kampf", "Aussi en combat", "También en combate" },
+    { "Show for", "Anzeigen für", "Afficher pour", "Mostrar para" },
+    { "Everyone I sync with", "Alle, mit denen ich synchronisiere", "Tous ceux avec qui je synchronise", "Todos con los que sincronizo" },
+    { "Guildmates only", "Nur Gildenmitglieder", "Membres de la guilde uniquement", "Solo miembros de la hermandad" },
+    { "Layout", "Anordnung", "Disposition", "Disposición" },
+    { "Two columns (label | value)", "Zwei Spalten (Name | Wert)", "Deux colonnes (nom | valeur)", "Dos columnas (nombre | valor)" },
+    { "One line each (Label: value)", "Je eine Zeile (Name: Wert)", "Une ligne chacun (Nom : valeur)", "Una línea cada uno (Nombre: valor)" },
+    { "Titles shown", "Angezeigte Titel", "Titres affichés", "Títulos mostrados" },
+    { "All", "Alle", "Tous", "Todos" },
+    { "\"FellowshipSync\" heading", "Überschrift \"FellowshipSync\"", "Titre \"FellowshipSync\"", "Encabezado \"FellowshipSync\"" },
+    { "Empty line above", "Leerzeile darüber", "Ligne vide au-dessus", "Línea vacía encima" },
+    { "Lines (top to bottom)", "Zeilen (von oben nach unten)", "Lignes (de haut en bas)", "Líneas (de arriba abajo)" },
+    { "Up", "Hoch", "Monter", "Subir" },
+    { "Down", "Runter", "Descendre", "Bajar" },
+    { "Remove", "Entfernen", "Retirer", "Quitar" },
+    { "Add a stat line", "Statistikzeile hinzufügen", "Ajouter une ligne de statistique", "Añadir una línea de estadística" },
+    { "Preview", "Vorschau", "Aperçu", "Vista previa" },
+    { "(No lines to show for this player.)", "(Keine Zeilen für diesen Spieler.)", "(Aucune ligne pour ce joueur.)", "(No hay líneas para este jugador.)" },
+    { "Nemesis (what kills them most)", "Erzfeind (woran sie am meisten sterben)", "Némésis (ce qui les tue le plus)", "Némesis (lo que más los mata)" },
+    { "Nemesis", "Erzfeind", "Némésis", "Némesis" },
+    { "Guild award", "Gildenauszeichnung", "Récompense de guilde", "Premio de la hermandad" },
+    { "Award", "Auszeichnung", "Récompense", "Premio" },
+    { "Title", "Titel", "Titre", "Título" },
+    { "Legacy / achievement points", "Legacy- / Erfolgspunkte", "Points de Legacy / haut fait", "Puntos de Legacy / logro" },
+    { "Player (account name)", "Spieler (Accountname)", "Joueur (nom du compte)", "Jugador (nombre de la cuenta)" },
+    { "Player", "Spieler", "Joueur", "Jugador" },
+    { "Last synced", "Zuletzt synchronisiert", "Dernière synchronisation", "Última sincronización" },
+    { "Synced", "Synchronisiert", "Synchronisé", "Sincronizado" },
+    { "People I've Met: how often and where", "Leute, die ich getroffen habe: wie oft und wo", "Mes rencontres : combien de fois et où", "Gente que he conocido: cuántas veces y dónde" },
+    { "People I've Met: your note", "Leute, die ich getroffen habe: deine Notiz", "Mes rencontres : votre note", "Gente que he conocido: tu nota" },
+    { "Met", "Getroffen", "Rencontré", "Encuentros" },
+    { "Note", "Notiz", "Note", "Nota" },
+    { "Kills", "Tötungen", "Victimes", "Muertes causadas" },
+    { "Deaths", "Tode", "Morts", "Muertes" },
+}) do
+    DE[row[1]] = DE[row[1]] or row[2]
+    FR[row[1]] = FR[row[1]] or row[3]
+    ES[row[1]] = ES[row[1]] or row[4]
+end
 
 local DICTS = { deDE = DE, frFR = FR, esES = ES, esMX = ES }
 local active = DICTS[(GetLocale and GetLocale()) or "enUS"]

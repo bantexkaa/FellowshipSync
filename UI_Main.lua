@@ -98,7 +98,27 @@ function UI:GetActiveFont()
     return self.FONT_PATHS[name] or "Fonts\\FRIZQT__.TTF"
 end
 
-function UI:ContentWidth() return 1010 end
+UI.MIN_WIDTH, UI.MIN_HEIGHT = 1040, 820
+function UI:ContentWidth()
+    return math.max(self.MIN_WIDTH, self.MainFrame and self.MainFrame:GetWidth() or 0) - 30
+end
+
+-- The parts with a fixed place follow the window's width: main tabs and full-width sub-tab strips.
+function UI:Relayout()
+    if not self.MainFrame or not self.groupTabs then return end
+    local n = #self.groupTabs
+    local w = (self:ContentWidth() - (n - 1) * 4) / n
+    for g, tab in ipairs(self.groupTabs) do
+        tab:SetWidth(w)
+        tab:ClearAllPoints()
+        tab:SetPoint("TOPLEFT", self.MainFrame, "TOPLEFT", 15 + (g - 1) * (w + 4), -42)
+    end
+    for _, bar in ipairs(W.subTabBars or {}) do bar:Stretch(self:ContentWidth() + 30 - self.MIN_WIDTH) end
+    -- pages that place their cards by hand
+    for _, page in ipairs({ FS.FactionWar, FS.Inspector, FS.FellowshipUI }) do
+        if page and page.frame and page.Relayout then page:Relayout(self:ContentWidth()) end
+    end
+end
 
 function UI:InitializeFrame()
     if self.MainFrame then return end
@@ -267,6 +287,9 @@ function UI:InitializeFrame()
     FS.Inspector:Build(content)
     FS.Inspector.frame:SetAllPoints(content)
     FS.Inspector.frame:Hide()
+
+    self:Relayout()
+    f:HookScript("OnSizeChanged", function() UI:Relayout() end)
 
     self.currentTab = 1
     self:ApplyTheme()

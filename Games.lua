@@ -65,7 +65,9 @@ function Games:CHAT_MSG_SYSTEM(_, msg)
     local name, value, low, high = roll[1], tonumber(roll[2]), tonumber(roll[3]), tonumber(roll[4])
     if low ~= 1 or high ~= dr.current or not value then return end
     local mine = FS:IsMe(name)
-    if not mine and Short(name) ~= dr.opponent then return end
+    -- Forever's messages may leave out the surname ("Kima" for "Kima Stormborn"), or you may have.
+    local them = Short(name)
+    if not mine and not FS.Comm:SenderIs(them, dr.opponent) and not FS.Comm:SenderIs(dr.opponent, them) then return end
     table.insert(dr.rolls, { who = mine and "me" or "them", value = value, max = high })
     dr.current = value
     if value == 1 then self:FinishDeathroll(mine) end

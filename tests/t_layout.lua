@@ -64,4 +64,28 @@ for _, size in ipairs({ { 1040, 820 }, { 1600, 1000 } }) do
         end)
     end
 end
+-- A larger window is really used: tabs, ticker, scoreboards and the session cards reach the right side.
+L.test("wide window is used", function()
+    UI.MainFrame:SetSize(1600, 1000)
+    local function right(f) local l, _, w = WOW.rect(f); return l + w end
+    local edge = right(UI.MainFrame)
+    UI:SelectTab(UI.modIndex.Dashboard); WOW.run(0.5)
+    L.yes(edge - right(UI.groupTabs[#UI.groupTabs]) < 25, "main tabs")
+    L.yes(edge - right(FS.Dashboard.subTabs) < 45, "sub-tabs")
+    L.yes(edge - right(FS.Extras.tickerBar) < 310, "ticker")
+    -- (cards sit in a scrolling area, so read where they were put instead of where they are on screen)
+    local function rowOf(i) local y = select(5, FS.Dashboard.cards[i]:GetPoint(1)); L.yes(type(y) == "number", "card position"); return y end
+    L.yes(rowOf(1) == rowOf(4) and rowOf(5) ~= rowOf(1), "four scoreboards per row")
+    UI:SelectTab(UI.modIndex.Progress); WOW.run(0.5)
+    L.yes(edge - right(FS.Progress.panes.session.cards[4]) < 45, "session cards")
+    local FW, IN, G = FS.FactionWar, FS.Inspector, FS.FellowshipUI
+    L.yes(edge - right(FW.rows[2]) < 45, "faction war cards")
+    L.yes(select(4, IN.slots[FS.GEAR_SLOTS[4]]:GetPoint(1)) + IN.slots[FS.GEAR_SLOTS[4]]:GetWidth() > 1480, "inspector gear")
+    L.yes(G.dr:GetWidth() > 700 and G.raffleCard:GetWidth() > 700, "games cards")
+    local someone; for _, r in pairs(FS.db.global.characters) do someone = r break end
+    UI:OpenInspector(someone, { someone }); WOW.run(0.5); check(UI.MainFrame, "the window"); UI:CloseInspector()
+    UI.MainFrame:SetSize(1040, 820); UI:SelectTab(UI.modIndex.Dashboard); WOW.run(0.5)
+    L.yes(FW.rows[1]:GetWidth() == 485 and IN.header:GetWidth() == 960, "back to the original size")
+    L.yes(rowOf(1) == rowOf(3) and rowOf(4) ~= rowOf(1), "three per row at the smallest size")
+end)
 L.done("layout")

@@ -182,7 +182,8 @@ function Progress:Build_session(p)
     end
     local rates = W.Box(p, "accent")
     rates:SetPoint("TOPLEFT", 14, TOP - 148)
-    rates:SetSize(952, 70)
+    rates:SetPoint("TOPRIGHT", -16, TOP - 148)
+    rates:SetHeight(70)
     p.rates = W.Text(rates, "GameFontHighlight")
     p.rates:SetPoint("TOPLEFT", 12, -12)
     p.rates:SetWidth(920)
@@ -201,7 +202,13 @@ function Progress:Refresh_session(p)
     if not d then return end
     local values = { W.Duration(d.secs), W.Num(d.kills), W.Num(d.deaths), W.Num(d.quests), W.Money(d.goldLooted),
                      W.Distance(d.distance), W.Num(d.jumps), W.Num(d.levels) }
-    for i, c in ipairs(p.cards) do c.value:SetText(values[i]); W.AccentText(c.value) end
+    local cw = (UI:ContentWidth() - 34 - 3 * 8) / 4 -- four across, whatever the window's width
+    for i, c in ipairs(p.cards) do
+        c:SetWidth(cw)
+        c:ClearAllPoints()
+        c:SetPoint("TOPLEFT", 14 + ((i - 1) % 4) * (cw + 8), TOP - math.floor((i - 1) / 4) * 70)
+        c.value:SetText(values[i]); W.AccentText(c.value)
+    end
     p.rates:SetText(string.format("%s %s kills/h     %s %s/h     %s %s XP/h", W.T("Rates:"), W.Num(math.floor(d.killsH)),
         W.T("Gold:"), W.Plain(W.Money(math.floor(d.goldH))), W.T("XP:"), W.Num(math.floor(d.xpH))))
     p.toLevel:SetText(d.toLevel and string.format(W.T("Next level in about %s at this pace."), W.Plain(W.Duration(d.toLevel)))

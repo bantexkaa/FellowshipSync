@@ -248,7 +248,33 @@ function Inspector:Build(parent)
         cell.value:SetWidth(colW * 0.6)
         self.ledger[i] = cell
     end
+    self.header, self.gearBox, self.profBox, self.legacyBox, self.ledgerBox = h, g, p, lg, s
     c:SetHeight(96 + 10 + 232 + 10 + 190 + 10 + s:GetHeight() + 10)
+end
+
+function Inspector:Relayout(width)
+    local w = width - 50
+    self.header:SetWidth(w)
+    self.gearBox:SetWidth(w)
+    self.ledgerBox:SetWidth(w)
+    local cellW = (w - 24 - 3 * 8) / 4
+    for i, slot in ipairs(FS.GEAR_SLOTS) do
+        local cell, col, row = self.slots[slot], (i - 1) % 4, math.floor((i - 1) / 4)
+        cell:SetWidth(cellW)
+        cell:ClearAllPoints()
+        cell:SetPoint("TOPLEFT", 12 + col * (cellW + 8), -34 - row * 48)
+    end
+    local halfW = (w - 10) / 2
+    self.profBox:SetWidth(halfW)
+    self.legacyBox:SetWidth(halfW)
+    for _, pb in ipairs(self.profBars) do pb.bar:SetWidth(halfW - 28) end
+    local colW = (w - 24 - 2 * 10) / 3
+    for i, cell in ipairs(self.ledger) do
+        local col, row = (i - 1) % 3, math.floor((i - 1) / 3)
+        cell:SetWidth(colW)
+        cell:ClearAllPoints()
+        cell:SetPoint("TOPLEFT", 12 + col * (colW + 10), -34 - row * 24)
+    end
 end
 
 function Inspector:Cycle(delta)

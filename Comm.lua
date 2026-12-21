@@ -453,14 +453,21 @@ function Comm:BuildRound(full, forceAlts)
     if not rec then return nil, "wait" end -- just logged in: your character isn't saved yet
     local texts = {}
     self.seq = self.seq + 1
-    local text = Encode(self:BuildPacket(rec, full))
+    local packet = self:BuildPacket(rec, full)
+    local text = Encode(packet)
     if not text then return nil, "serializer" end
     table.insert(texts, text)
+    -- Battle.net friends get the same packet without the guild's notices, polls and bank totals.
+    texts.friends = { text }
+    if packet.gd then
+        packet.gd = nil
+        texts.friends[1] = Encode(packet)
+    end
     local alts = self:AltRecords(forceAlts or full)
     for _, alt in ipairs(alts) do
         self.seq = self.seq + 1
         local t = Encode(self:BuildPacket(alt, full, true))
-        if t then table.insert(texts, t) end
+        if t then table.insert(texts, t); table.insert(texts.friends, t) end
     end
     if #alts > 0 then self.altsSentAt = time() end
     return texts, rec, #alts
@@ -470,7 +477,7 @@ end
 function Comm:SendTo(target, full)
     if not self:MayShareWith(target) or not self:CanSendNow() then return end
     local texts = self:BuildRound(full, true)
-    for _, text in ipairs(texts or {}) do self:SendBNet(target, text) end
+    for _, text in ipairs(texts and texts.friends or {}) do self:SendBNet(target, text) end
 end
 
 ---------------------------------------------------------------------------
@@ -519,7 +526,7 @@ function Comm:BroadcastStats(manual)
     local direct = 0
     for _, target in ipairs(friends) do
         if self:MayShareWith(target) then
-            for _, text in ipairs(texts) do self:SendBNet(target, text) end
+            for _, text in ipairs(texts.friends) do self:SendBNet(target, text) end
             direct = direct + 1
         elseif not self.helloSent[target] then
             self:SendHello(target)
@@ -623,6 +630,9 @@ end
 function Comm:OnCommReceived(prefix, message, distribution, sender)
     if prefix ~= PREFIX then return end
     if IsSecret(message) or IsSecret(sender) or type(message) ~= "string" then return end
+    -- We only ever send over the guild channel (Battle.net has its own event). Anything else,
+    -- a whisper from a stranger for instance, is not ours.
+    if distribution ~= "GUILD" then return end
     if FS:IsMe(sender) then return end
     self:HandleMessage(message, distribution, sender, nil)
 end
@@ -651,9 +661,21 @@ function Comm:HandleMessage(message, distribution, sender, bnetID)
     local name = Str(p.n, 80)
     if not name or name == "" then return end
     if name:sub(-1) == "-" then return end -- sent without a realm by an older version; the proper copy follows
+    -- A character's own stats must come from that character: the game tells us who sent it.
+    -- (Alts and bridged friends are sent by someone else on purpose, and are marked as such.)
+    local direct = distribution == "GUILD" and not p.rl and not p.alt
+    if direct and not self:SenderIs(sender, name) then return end
     local chars = FS.db.global.characters
     local existing = chars[name]
     if existing and existing.isMyChar and not existing.isMock then return end
+
+    -- Guild tools (notices, polls, events, ranks): only straight from the author over the guild
+    -- channel. Never relayed, never via Battle.net. Read before the "already have it" check below:
+    -- a guildmate who is also a friend may have reached us over Battle.net first.
+    if direct then
+        if existing then existing.inGuild = true end
+        if p.gd and FS.Officer.Ingest then FS.Officer:Ingest(p.gd, name) end
+    end
 
     -- Drop updates we already have (same update via guild, friend and bridge).
     local ts, sq = Num(p.ts) or 0, Num(p.sq) or 0
@@ -674,7 +696,8 @@ function Comm:HandleMessage(message, distribution, sender, bnetID)
     rec.fullName = name
     rec.owner = Str(p.o, 48) or (sender and Ambiguate(sender, "none")) or "Unknown"
     rec.isMyChar, rec.isMock = false, nil
-    if distribution == "GUILD" and not p.rl then rec.inGuild = true end
+    if distribution == "GUILD" and not p.rl then rec.inGuild = true
+    elseif not Str(data.guildName, 64) then rec.inGuild = false end -- left their guild
     rec.via = (distribution == "BNET" and "bnet") or (p.rl and "relay") or rec.via or "guild"
 
     rec.wk = {}
@@ -870,12 +893,6 @@ function Comm:HandleMessage(message, distribution, sender, bnetID)
             end
         end
     end
-    -- Guild tools (notices, polls, events, ranks): only straight from the author over the
-    -- guild channel, where the game itself tells us who sent it. Never relayed, never via Battle.net.
-    if p.gd and not p.alt and not p.rl and distribution == "GUILD" and FS.Officer.Ingest and self:SenderIs(sender, name) then
-        FS.Officer:Ingest(p.gd, name)
-    end
-
     if type(p.ev) == "table" then
         for i = 1, math.min(#p.ev, 8) do
             local e = p.ev[i]
@@ -915,7 +932,7 @@ function Comm:MaybeBridge(p, distribution, updateKey)
     FS:ScheduleTimer(function()
         if self.relayed[updateKey] or not self:CanSendNow() then return end
         self.relayed[updateKey] = true
-        p.h, p.rl, p.rq = 1, true, nil
+        p.h, p.rl, p.rq, p.gd = 1, true, nil, nil -- (older versions still send friends their guild tools)
         local text = Encode(p)
         if text then FS:SendCommMessage(PREFIX, text, "GUILD", nil, "BULK") end
     end, math.random(2, 12))

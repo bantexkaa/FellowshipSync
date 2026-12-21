@@ -49,15 +49,15 @@ function Fellowship:MemberKey(unit)
 end
 
 function Fellowship:GroupMembers()
-    local out = {}
+    local out, me = {}, FS:GetPlayerKey()
     if not IsInGroup or not IsInGroup() then return out end
     local raid = IsInRaid and IsInRaid()
     local count = (GetNumGroupMembers and GetNumGroupMembers()) or 0
     for i = 1, raid and count or (count - 1) do
         local unit = (raid and "raid" or "party") .. i
-        if UnitExists(unit) and not UnitIsUnit(unit, "player") then
+        if UnitExists(unit) and not Clean(UnitIsUnit(unit, "player")) then -- (hidden inside instances)
             local key = self:MemberKey(unit)
-            if key then
+            if key and key ~= me then
                 local _, cls = UnitClass(unit)
                 table.insert(out, { key = key, cls = Clean(cls) })
             end
@@ -464,7 +464,7 @@ function Fellowship:CustomWagers()
     for name, rec in pairs(FS.db.global.characters) do
         if not rec.isMyChar and not rec.isMock and rec.customWagers then
             for _, c in ipairs(rec.customWagers) do
-                local allowed = (c.kind == "stat" and rec.inGuild) or (c.kind == "manual" and self:IsOfficer(name))
+                local allowed = (c.kind == "stat" and FS:IsGuildmate(rec)) or (c.kind == "manual" and self:IsOfficer(name))
                 if allowed and not seen[c.id] then
                     seen[c.id] = true
                     c.creator = name

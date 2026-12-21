@@ -33,7 +33,7 @@ local function Clean(v) if v == nil or IsSecret(v) then return nil end return v 
 
 function People:Settings()
     local p = FS.db and FS.db.profile.people
-    return p or { enabled = true, seen = true, days = 30, tooltip = true }
+    return p or { enabled = true, seen = true, days = 30 }
 end
 
 function People:Data()

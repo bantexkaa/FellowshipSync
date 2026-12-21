@@ -15,6 +15,7 @@ local TYPES = { notice = true, poll = true, event = true, award = true, goal = t
 
 local function Str(v, max) if type(v) ~= "string" or IsSecret(v) then return nil end return v:sub(1, max or MAX_TEXT) end
 local function Num(v) v = tonumber(v); if not v or v ~= v or v == math.huge or v == -math.huge then return nil end return v end
+local function SafeBool(v) return not IsSecret(v) and v and true or false end -- hidden by the game counts as "no"
 function Officer.Norm(name) return (tostring(name or ""):gsub("%s", ""):lower()) end
 local Norm = Officer.Norm
 
@@ -88,6 +89,7 @@ end
 function Officer:OfficerRanks()
     local s = self:Store()
     local obj = s and s.objects.ranks
+    if obj and obj.type ~= "ranks" then obj = nil end
     local set = { [0] = true }
     for _, r in ipairs((obj and obj.ranks) or { 1 }) do set[tonumber(r) or -1] = true end
     return set
@@ -268,9 +270,13 @@ function Officer:Ingest(payload, sender)
     for i = 1, math.min(type(payload.o) == "table" and #payload.o or 0, 80) do
         local o, id = CleanObject(payload.o[i])
         local allowed = o and ((o.type == "ranks" and self:IsLeaderName(sender)) or (o.type ~= "ranks" and senderIsOfficer))
+        local old = allowed and s.objects[id] or nil
+        -- The officer ranks live under the id "ranks": nothing else may use it. An item never turns
+        -- into another kind, and can't be dated in the future (nobody could change it afterwards).
+        if allowed and ((id == "ranks") ~= (o.type == "ranks") or (old and old.type ~= o.type and id ~= "ranks")
+            or o.u > time() + 86400) then allowed = false end
         if allowed then
             o.by = sender
-            local old = s.objects[id]
             if not old or (o.u or 0) > (old.u or 0) then
                 local isNew = old == nil
                 s.objects[id] = o
@@ -320,7 +326,7 @@ function Officer:ENCOUNTER_END()
     names[FS:GetPlayerKey()] = true
     for i = 1, (GetNumGroupMembers() or 0) do
         local unit = "raid" .. i
-        if UnitExists(unit) and (not UnitIsInMyGuild or UnitIsInMyGuild(unit)) then
+        if UnitExists(unit) and (not UnitIsInMyGuild or SafeBool(UnitIsInMyGuild(unit))) then
             local key = FS.Fellowship:MemberKey(unit)
             if key then names[key] = true end
         end
