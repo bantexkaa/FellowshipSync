@@ -435,6 +435,26 @@ end
 -- the most recent achievements are listed (Retail has thousands).
 ---------------------------------------------------------------------------
 
+-- The account's Legacy Points as the game's own Legacy window shows them: the level of the
+-- Legacy reward track. nil when the game doesn't say.
+function Tracker:GameLegacyPoints()
+    local id = Constants and Constants.LegacyConsts and Constants.LegacyConsts.LEGACY_REWARD_TRACK_FACTION_ID
+    if not id or not C_MajorFactions or not C_MajorFactions.GetCurrentRenownLevel then return nil end
+    local v = Safe(C_MajorFactions.GetCurrentRenownLevel, id)
+    if v == nil or FS.IsSecret(v) then return nil end
+    return tonumber(v)
+end
+
+-- Legacy Points one challenge gives. The same list also holds steps on the way to a challenge
+-- ("Explore Durotar"), which give none. nil when the game doesn't say.
+function Tracker:LegacyWorth(id)
+    local currency = Constants and Constants.LegacyConsts and Constants.LegacyConsts.LEGACY_POINTS_TRAIT_CURRENCY_ID
+    if not currency or not C_Traits or not C_Traits.GetTraitCurrencyForAchievement then return nil end
+    local ok, v = pcall(C_Traits.GetTraitCurrencyForAchievement, currency, id)
+    if not ok or (v ~= nil and FS.IsSecret(v)) then return nil end
+    return tonumber(v) or 0
+end
+
 function Tracker:ScanLegacy()
     local apiTotal = tonumber((Safe(GetTotalAchievementPoints))) or 0
     local total = apiTotal
@@ -442,19 +462,18 @@ function Tracker:ScanLegacy()
     self.legacyScanAt = time()
 
     if FS.IS_FOREVER and GetCategoryList and GetCategoryNumAchievements and GetAchievementInfo then
-        -- Forever shows its Legacy Challenges through the achievement functions. Each completed
-        -- challenge is worth one Legacy Point, whatever the achievement-points field says
-        -- (it can be 0 for Legacy Challenges), so we count the challenges themselves.
+        -- Forever shows its Legacy Challenges through the achievement functions, together with
+        -- steps that give no Legacy Point. The achievement-points field is 0 for both.
         catalog = {}
         local cats = Safe(GetCategoryList) or {}
-        local diag = { categories = #cats, challenges = 0, completed = 0, apiTotal = apiTotal, pointsField = 0,
-                       dupes = 0, skipped = 0, byCat = {} }
+        local diag = { categories = #cats, challenges = 0, completed = 0,
+                       dupes = 0, skipped = 0, steps = {}, stepCount = 0 }
         local seen = {}
         for _, cat in ipairs(cats) do
             local catName = GetCategoryInfo and Safe(GetCategoryInfo, cat)
             catName = (type(catName) == "string" and not FS.IsSecret(catName)) and catName or tostring(cat)
             for i = 1, (Safe(GetCategoryNumAchievements, cat, true) or 0) do
-                local id, name, points, completed, month, day, year, _, flags, icon, _, isGuild, _, _, isStatistic =
+                local id, name, _, completed, month, day, year, _, flags, icon, reward, isGuild, _, _, isStatistic =
                     Safe(GetAchievementInfo, cat, i)
                 if id and not FS.IsSecret(id) and #catalog < 500 then
                     flags = tonumber(flags) or 0
@@ -467,22 +486,41 @@ function Tracker:ScanLegacy()
                         diag.skipped = diag.skipped + 1
                     else
                         seen[id] = true
-                        diag.challenges = diag.challenges + 1
-                        diag.pointsField = diag.pointsField + (tonumber(points) or 0)
                         local done = completed and true or false
                         table.insert(catalog, { id = id, name = name, points = 1, done = done, icon = icon, cat = catName,
-                                                pf = tonumber(points) or 0,
+                                                worth = self:LegacyWorth(id), reward = type(reward) == "string" and not FS.IsSecret(reward) and reward ~= "",
                                                 date = (done and tonumber(year)) and time({ year = 2000 + year, month = month, day = day, hour = 12 }) or nil })
-                        maxPoints = maxPoints + 1
-                        if done then
-                            earnedPoints = earnedPoints + 1
-                            diag.completed = diag.completed + 1
-                            diag.byCat[catName] = (diag.byCat[catName] or 0) + 1
-                        end
                     end
                 end
             end
         end
+        -- Keep what gives points: by the game's own figure, else by the reward text
+        -- ("Earn 1 Legacy Point"). If the game tells us neither, everything counts as one.
+        local byWorth, byReward = false, false
+        for _, a in ipairs(catalog) do
+            byWorth = byWorth or (a.worth or 0) > 0
+            byReward = byReward or a.reward
+        end
+        local all = catalog
+        catalog = {}
+        for _, a in ipairs(all) do
+            local worth = 1
+            if byWorth then worth = a.worth or 0 elseif byReward then worth = a.reward and 1 or 0 end
+            if worth > 0 then
+                a.points = worth
+                table.insert(catalog, a)
+                maxPoints = maxPoints + worth
+                if a.done then
+                    earnedPoints = earnedPoints + worth
+                    diag.completed = diag.completed + 1
+                end
+            else
+                diag.stepCount = diag.stepCount + 1
+                if a.done then table.insert(diag.steps, a.name) end
+            end
+        end
+        diag.challenges = #catalog
+        diag.method = byWorth and "points per challenge" or byReward and "reward text" or "all entries"
         local firsts = self.db.char.firsts
         for _, a in ipairs(catalog) do
             if a.done then
@@ -490,8 +528,11 @@ function Tracker:ScanLegacy()
                 if not firsts["lg:" .. a.id] then firsts["lg:" .. a.id] = a.date or 0 end
             end
         end
-        -- Our own count is the Legacy total; the game's figure is only a fallback.
-        total = earnedPoints > 0 and earnedPoints or apiTotal
+        -- The game's own total comes first; our count is for when it isn't there (yet).
+        local game = self:GameLegacyPoints()
+        diag.gamePoints, diag.counted = game, earnedPoints
+        total = (game and game > 0 and game) or (earnedPoints > 0 and earnedPoints) or apiTotal
+        if game and game > 0 then self:FixAltLegacy(game) end
         self.legacyDiag = diag
     elseif GetLatestCompletedAchievements then
         for _, id in ipairs({ Safe(GetLatestCompletedAchievements) }) do
@@ -505,23 +546,35 @@ function Tracker:ScanLegacy()
     self.legacyTotal = total
 end
 
+-- Legacy Points belong to the account: your other characters may still have a total from when
+-- steps were counted too. (Hardcore characters have Legacy Points of their own.)
+function Tracker:FixAltLegacy(total)
+    if self:RulesetKind() == "HC" then return end
+    for _, r in pairs(FS.db.global.characters) do
+        if r.isMyChar and not r.isMock and (r.game or FS.GAME) == FS.GAME and not tostring(r.ruleset or ""):find("HC", 1, true)
+            and (tonumber(r.legacy) or 0) > total then
+            r.legacy = total
+        end
+    end
+end
+
 function Tracker:PrintLegacyCheck()
     self:ScanLegacy()
     FS:Print(string.format("%s: %s", FS.POINTS.long, tostring(self.legacyTotal or 0)))
     local d = self.legacyDiag
     if d then
-        FS:Print(string.format("Found %d categories and %d challenges; %d completed. Game's points total: %d (points field sum: %d).",
-            d.categories, d.challenges, d.completed, d.apiTotal, d.pointsField))
-        if (d.dupes or 0) > 0 or (d.skipped or 0) > 0 then
-            FS:Print(string.format("Not counted: %d listed twice, %d statistics or guild entries.", d.dupes or 0, d.skipped or 0))
+        FS:Print(string.format("The game says: %s. Completed challenges counted: %s of %d (found by %s).",
+            d.gamePoints and tostring(d.gamePoints) or "nothing", tostring(d.counted or 0), d.challenges, tostring(d.method)))
+        for _, a in ipairs(self.legacyCatalog or {}) do
+            if a.done then FS:Print(string.format("  [%s] %s", tostring(a.cat), tostring(a.name))) end
         end
-        if self.legacyCatalog and d.completed > 0 then
-            FS:Print("Completed challenges counted:")
-            for _, a in ipairs(self.legacyCatalog) do
-                if a.done then
-                    FS:Print(string.format("  [%s] %s (points field %d)", tostring(a.cat), tostring(a.name), a.pf or 0))
-                end
-            end
+        if #d.steps > 0 then
+            local shown = {}
+            for i = 1, math.min(#d.steps, 8) do shown[i] = tostring(d.steps[i]) end
+            FS:Print("Done, but gives no point: " .. table.concat(shown, ", ") .. (#d.steps > 8 and string.format(" and %d more", #d.steps - 8) or ""))
+        end
+        if d.dupes > 0 or d.skipped > 0 then
+            FS:Print(string.format("Not counted: %d listed twice, %d statistics or guild entries.", d.dupes, d.skipped))
         end
         if d.challenges == 0 then
             FS:Print("No challenges were listed yet. Open the Legacy window once, then type /fsync legacy again.")
@@ -1624,7 +1677,9 @@ end
 
 function Tracker:ACHIEVEMENT_EARNED(_, id)
     local _, name, points = Safe(GetAchievementInfo, id)
-    if name then
+    local worth = FS.IS_FOREVER and self:LegacyWorth(id) or nil
+    if worth then points = worth end
+    if name and worth ~= 0 then -- (0: a step on the way to a Legacy Challenge)
         FS:AddEvent({ kind = "legacy", who = FS:GetPlayerKey(), a = name, lp = tonumber(points) or 0 })
     end
     self:ScanLegacy()

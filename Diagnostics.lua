@@ -142,8 +142,8 @@ function Diag:Report()
         tostring(self.sends or 0))
     local d = FS.Tracker.legacyDiag
     if d then
-        add("Legacy: %s points | %d categories, %d challenges, %d completed, game total %d", tostring(FS.Tracker.legacyTotal),
-            d.categories, d.challenges, d.completed, d.apiTotal)
+        add("Legacy: %s points | %d categories, %d challenges, %d completed, %d steps, game says %s (by %s)", tostring(FS.Tracker.legacyTotal),
+            d.categories, d.challenges, d.completed, d.stepCount, tostring(d.gamePoints), tostring(d.method))
     end
     local found, missing = 0, {}
     local ids = FS.Tracker.statIds or (FS.Tracker.DiscoverStatistics and FS.Tracker:DiscoverStatistics()) or {}

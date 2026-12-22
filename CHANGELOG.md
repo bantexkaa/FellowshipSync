@@ -1,5 +1,9 @@
 # FellowshipSync
 
+## 3.13.11
+
+- Legacy Points now match the game's own Legacy window. Steps that give no point, such as exploring a single zone, were counted as challenges before.
+
 ## 3.13.10
 
 - Safer sync: your addon now only accepts data from your guild and your Battle.net friends, and a character's own stats only from that character.
