@@ -245,6 +245,9 @@ function Records:BuildMyRecords(f)
     self.nextChar = W.Button(page, ">", 26, 22, function() self:CycleChar(1) end)
     self.nextChar:SetPoint("LEFT", self.prevChar, "RIGHT", 4, 0)
 
+    local cardBtn = W.Button(page, "Character Card", 116, 22, function() if self.myRec then FS.Card:Show(self.myRec) end end)
+    cardBtn:SetPoint("RIGHT", self.prevChar, "LEFT", -8, 0)
+
     -- Personal bests (2 rows of 3)
     self.cards = {}
     local cw = (950 - 20) / 3
@@ -263,6 +266,7 @@ function Records:BuildMyRecords(f)
 
     -- Streaks
     local streak = W.Box(c, "accent")
+    self.streakBox = streak
     streak:SetSize(950, 34)
     streak:SetPoint("TOPLEFT", 0, -160)
     self.streakText = W.Text(streak, "GameFontHighlight")
@@ -270,13 +274,14 @@ function Records:BuildMyRecords(f)
 
     -- Play-time clock
     local clock = W.Box(c, "card")
+    self.clockBox = clock
     clock:SetSize(950, 140)
     clock:SetPoint("TOPLEFT", 0, -204)
     self.clockTitle = W.Text(clock, "GameFontNormal")
     self.clockTitle:SetPoint("TOPLEFT", 12, -10)
     self.clockVerdict = W.Text(clock, "GameFontHighlight", "RIGHT")
     self.clockVerdict:SetPoint("TOPRIGHT", -12, -10)
-    self.bars = {}
+    self.bars, self.hourLabels = {}, {}
     local bw = (950 - 24) / 24
     for h = 1, 24 do
         local bar = clock:CreateTexture(nil, "ARTWORK")
@@ -287,6 +292,7 @@ function Records:BuildMyRecords(f)
             local label = W.Text(clock, "GameFontDisableSmall")
             label:SetPoint("BOTTOMLEFT", 12 + (h - 1) * bw, 6)
             label:SetText(string.format("%02d", h - 1))
+            self.hourLabels[h] = label
         end
     end
 
@@ -298,6 +304,7 @@ function Records:BuildMyRecords(f)
     local life = W.Box(c, "card")
     life:SetSize(half, 150)
     life:SetPoint("TOPLEFT", half + 10, -354)
+    self.favBox, self.lifeBox = fav, life
     self.favTitle, self.lifeTitle = W.Text(fav, "GameFontNormal"), W.Text(life, "GameFontNormal")
     self.favTitle:SetPoint("TOPLEFT", 12, -10)
     self.lifeTitle:SetPoint("TOPLEFT", 12, -10)
@@ -313,6 +320,40 @@ function Records:BuildMyRecords(f)
         b:SetPoint("TOPLEFT", 12, -32 - (i - 1) * 22)
         b:SetWidth(half - 24)
         self.lifeLines[i] = b
+    end
+end
+
+-- "My Records" fills the window: cards, streak bar, clock and the two boxes at the bottom.
+function Records:Relayout(width)
+    local w = width - 60
+    self.myContent:SetWidth(w)
+    local cw = (w - 20) / 3
+    for i, card in ipairs(self.cards) do
+        card:SetWidth(cw)
+        card:ClearAllPoints()
+        card:SetPoint("TOPLEFT", ((i - 1) % 3) * (cw + 10), -math.floor((i - 1) / 3) * 78)
+    end
+    self.streakBox:SetWidth(w)
+    self.clockBox:SetWidth(w)
+    local bw = (w - 24) / 24
+    for h, bar in ipairs(self.bars) do
+        bar:ClearAllPoints()
+        bar:SetPoint("BOTTOMLEFT", 12 + (h - 1) * bw, 22)
+        bar:SetWidth(bw - 3)
+        local label = self.hourLabels[h]
+        if label then
+            label:ClearAllPoints()
+            label:SetPoint("BOTTOMLEFT", 12 + (h - 1) * bw, 6)
+        end
+    end
+    local half = (w - 10) / 2
+    self.favBox:SetWidth(half)
+    self.lifeBox:SetWidth(half)
+    self.lifeBox:ClearAllPoints()
+    self.lifeBox:SetPoint("TOPLEFT", half + 10, -354)
+    for i = 1, 5 do
+        self.favLines[i]:SetWidth(half - 24)
+        self.lifeLines[i]:SetWidth(half - 24)
     end
 end
 

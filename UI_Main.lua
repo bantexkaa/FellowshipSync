@@ -115,7 +115,7 @@ function UI:Relayout()
     end
     for _, bar in ipairs(W.subTabBars or {}) do bar:Stretch(self:ContentWidth() + 30 - self.MIN_WIDTH) end
     -- pages that place their cards by hand
-    for _, page in ipairs({ FS.FactionWar, FS.Inspector, FS.FellowshipUI }) do
+    for _, page in ipairs({ FS.FactionWar, FS.Inspector, FS.FellowshipUI, FS.Records, FS.Dashboard }) do
         if page and page.frame and page.Relayout then page:Relayout(self:ContentWidth()) end
     end
 end

@@ -9,7 +9,7 @@ if [ "$what" = "quick" ] || [ "$what" = "all" ]; then
   echo "== quick tests (light mock, all 5 games)"
   cd quick
   for g in forever retail era tbc mists; do
-    for t in smoke logout logout2 people quietchat whatsnew fixes livemap altmap legacy tooltip review forever_realm; do
+    for t in smoke logout logout2 people quietchat whatsnew fixes livemap altmap legacy tooltip review forever_realm questie; do
       out=$(GAME=$g texlua $t.lua 2>&1 | tail -1)
       case "$out" in
         *FAIL*|*failed=[1-9]*|*errors=[1-9]*|*Error*|*attempt\ to*|*traceback*) echo "  $g $t: $out"; fail=1 ;;
@@ -24,7 +24,7 @@ fi
 
 if [ "$what" = "full" ] || [ "$what" = "all" ]; then
   echo "== full tests (fake game with real Ace3, Forever)"
-  for t in t_smoke.lua t_layout.lua t_audit.lua; do
+  for t in t_smoke.lua t_layout.lua t_features.lua t_audit.lua; do
     echo "-- $t"
     texlua "$t" > /tmp/fs_test_out.txt 2>&1 || fail=1
     grep -v "^  ok " /tmp/fs_test_out.txt | grep -v "^\s*\(stack traceback\|\[C\]\|.*in function\|.*in upvalue\|.*in field\|.*in main chunk\|.*in method\)" || true

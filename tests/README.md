@@ -21,6 +21,7 @@ TBC Anniversary, MoP Classic), each loaded through its own .toc.
 | legacy | Legacy Points: duplicates and statistics not counted |
 | tooltip | the tooltip designer: lines, order, stats, layout, who, combat, options page |
 | review | the 3.13.10 fixes: who may send what, guild view, weekly playtime, guild tools, Deathroll names |
+| questie | Questie data in the Bestiary: found, missing, or broken |
 | quietchat, whatsnew, fixes | chat announcements off by default, What's new, earlier bug fixes |
 | fuzz | broken, fake and spoofed sync packets |
 | lint | no test-only calls in addon code |
@@ -33,6 +34,7 @@ Forever .toc with the real Ace3 and other libraries (in `libs/`; LibDBIcon is a 
 |---|---|
 | t_smoke | every view in every scope, at the smallest window (1040x820) and at 1600x1000 |
 | t_layout | nothing sticks out of the window and no two buttons overlap, at both sizes |
+| t_features | backup and restore through a real logout and login, the character card, wide pages |
 | t_audit | hovers, left-clicks and right-clicks every button in every view and the minimap button; lists any Lua error |
 
 `t_load.lua` just loads the addon and lists game functions the fake doesn't have yet.

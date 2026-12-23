@@ -186,7 +186,7 @@ function Progress:Build_session(p)
     rates:SetHeight(70)
     p.rates = W.Text(rates, "GameFontHighlight")
     p.rates:SetPoint("TOPLEFT", 12, -12)
-    p.rates:SetWidth(920)
+    p.rates:SetPoint("TOPRIGHT", -12, -12)
     p.toLevel = W.Text(rates, "GameFontNormal")
     p.toLevel:SetPoint("TOPLEFT", p.rates, "BOTTOMLEFT", 0, -8)
     p.share = W.Button(p, "Share Session", 140, 24, function() FS.Share:Open(self:SessionLine()) end)
@@ -318,7 +318,7 @@ function Progress:Build_calendar(p)
     end
     p.summary = W.Text(p, "GameFontHighlight")
     p.summary:SetPoint("TOPLEFT", 50, TOP - 30 - 7 * (size + gap) - 14)
-    p.summary:SetWidth(900)
+    p.summary:SetPoint("TOPRIGHT", -16, TOP - 30 - 7 * (size + gap) - 14)
 end
 
 function Progress:Refresh_calendar(p)

@@ -631,6 +631,14 @@ function Options:DrawGroup(container, group)
         end)
         scroll:AddChild(clearBtn)
 
+        AddHeading(scroll, "Backup")
+        AddLabel(scroll, "A backup is a block of text with all your characters, your settings and your notes. Keep it in a text file. Passwords are not included.")
+        AddButton(scroll, "Make a Backup", 200, function() FellowshipSync.Backup:ShowExport() end)
+        AddButton(scroll, "Restore a Backup", 200, function() FellowshipSync.Backup:ShowRestore() end)
+        if FellowshipSync.Backup:CanUndo() then
+            AddButton(scroll, "Undo Last Restore (Reload)", 220, function() FellowshipSync.Backup:Undo() end)
+        end
+
         AddLabel(scroll, "\nWiping keeps your own characters and removes everyone else; they come back as they sync again.")
     end
 end

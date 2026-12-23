@@ -674,6 +674,7 @@ function W.List(parent, columns, opts)
         row:SetScript("OnEnter", function(r)
             local shown = false
             if r.rec and r.rec.fullName and not list.opts.noTooltip then W.CharTooltip(r, r.rec); shown = true end
+            if r.data and list.opts.onTip and list.opts.onTip(r, r.data) then shown = true end
             -- Anything cut off is shown in full in the tooltip.
             for c, fs in ipairs(r.cells) do
                 if fs.IsTruncated and fs:IsTruncated() then
@@ -798,7 +799,7 @@ function W.List(parent, columns, opts)
             row:ClearAllPoints()
             row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -((i - 1) * step))
             row:SetPoint("RIGHT", content, "RIGHT", 0, 0)
-            row.rec, row.index = data.rec, i
+            row.rec, row.index, row.data = data.rec, i, data
             local fontKey = font .. size .. (flags or "")
             for c, fs in ipairs(row.cells) do
                 if fs.fontKey ~= fontKey then fs:SetFont(font, size, flags); fs.fontKey = fontKey end
@@ -818,7 +819,7 @@ function W.List(parent, columns, opts)
             end
             row:Show()
         end
-        for i = slot + 1, #self.pool do self.pool[i]:Hide(); self.pool[i].rec = nil end
+        for i = slot + 1, #self.pool do self.pool[i]:Hide(); self.pool[i].rec, self.pool[i].data = nil, nil end
     end
     scroll:HookScript("OnVerticalScroll", function() list:RenderWindow() end)
     scroll:HookScript("OnSizeChanged", function() if list.renderRows then list:RenderWindow() end end)
@@ -1001,6 +1002,7 @@ function W.CopyBox(title, text)
         W.copyFrame = e
     end
     e.title:SetText(title or "")
+    e.hint:SetText(T("Press Ctrl+C to copy, then Esc to close."))
     e.box:SetText(text or "")
     e:Show()
     e.box:SetFocus()

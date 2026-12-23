@@ -1,5 +1,12 @@
 # FellowshipSync
 
+## 3.14.0
+
+- Character card: a card with a character's highlights, ready to screenshot, copy as text or share in chat. Open it from a profile, from My Records or with /fsync card.
+- Backup and restore: save all your characters, settings and notes as text, and bring them back on a new computer or after a wipe. Options > Database Tools, or /fsync backup and /fsync restore.
+- Questie: with Questie installed, the Bestiary shows each enemy's level, rank and zone. Hover an enemy to see where it lives and how often it drops items used in quests.
+- The last pages that kept a fixed width now fill a larger window: My Records, the scoreboard chooser and several texts.
+
 ## 3.13.11
 
 - Legacy Points now match the game's own Legacy window. Steps that give no point, such as exploring a single zone, were counted as challenges before.

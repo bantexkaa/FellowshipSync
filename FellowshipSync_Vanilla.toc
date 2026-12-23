@@ -7,7 +7,7 @@
 ## IconTexture: Interface\AddOns\FellowshipSync\Media\Logo64
 ## AddonCompartmentFunc: FellowshipSync_OnAddonCompartmentClick
 ## SavedVariables: FellowshipSyncDB
-## OptionalDeps: Ace3, LibDeflate, LibDataBroker-1.1, LibDBIcon-1.0, HereBeDragons, OpenMap
+## OptionalDeps: Ace3, LibDeflate, LibDataBroker-1.1, LibDBIcon-1.0, HereBeDragons, OpenMap, QuestieDB, Questie
 
 Libs\Ace3\LibStub\LibStub.lua
 Libs\Ace3\CallbackHandler-1.0\CallbackHandler-1.0.xml
@@ -38,6 +38,7 @@ UI_Style.lua
 UI_Dashboard.lua
 UI_Inspector.lua
 UI_Deathlog.lua
+Questie.lua
 UI_Combat.lua
 UI_Misc.lua
 UI_Profiles.lua
@@ -59,6 +60,8 @@ Deathmap.lua
 AltMap.lua
 People.lua
 Tooltip.lua
+Card.lua
+Backup.lua
 Games.lua
 Officer.lua
 UI_Setup.lua

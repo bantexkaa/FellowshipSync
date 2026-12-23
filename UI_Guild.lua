@@ -267,7 +267,7 @@ function View:Build_events(p)
     p.list.frame:SetPoint("BOTTOMRIGHT", -12, 64)
     p.who = W.Text(p, "GameFontHighlightSmall")
     p.who:SetPoint("BOTTOMLEFT", 14, 44)
-    p.who:SetWidth(950)
+    p.who:SetPoint("BOTTOMRIGHT", -16, 44)
     p.rsvp = {}
     for i, r in ipairs({ { "yes", "Coming" }, { "maybe", "Maybe" }, { "no", "Can't come" } }) do
         local b = W.Button(p, r[2], 120, 24, function()
@@ -518,7 +518,7 @@ end
 function View:Build_officers(p)
     p.info = W.Text(p, "GameFontHighlight")
     p.info:SetPoint("TOPLEFT", 14, -86)
-    p.info:SetWidth(950)
+    p.info:SetPoint("TOPRIGHT", -16, -86)
     p.rankChecks = {}
     for i = 1, 10 do
         local cb = W.Check(p, "", function() end)
@@ -538,7 +538,7 @@ function View:Build_officers(p)
     p.days:HookScript("OnClick", function() FS.db.profile.officer.inactiveDays = p.days:Value(); self:Refresh() end)
     p.help = W.Text(p, "GameFontDisableSmall")
     p.help:SetPoint("TOPLEFT", 14, -280)
-    p.help:SetWidth(950)
+    p.help:SetPoint("TOPRIGHT", -16, -280)
     p.help:SetWordWrap(true)
     p.help:SetText("Officer ranks can post notices, create polls, events, goals and seasons, give awards, and share attendance and bank records. "
         .. "Every member's addon checks the sender's rank in its own guild roster, so nobody else can post as an officer. "

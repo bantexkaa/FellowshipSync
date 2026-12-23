@@ -36,13 +36,25 @@ function Combat:Build(parent)
         { label = "Value", width = 170, justify = "RIGHT" },
         { label = "", width = 190, justify = "RIGHT" },
     }, { onClick = function(rec) UI:OpenInspector(rec, self.lastRecs) end })
-    self.mobList = W.List(f, {
+    local mobColumns = {
         { label = "#", width = 40 },
         { label = "Enemy", width = 330 },
         { label = "Times Slain", width = 120, justify = "RIGHT" },
         { label = "Slayers", width = 70, justify = "RIGHT" },
         { label = "Top Slayer", width = 310, justify = "RIGHT" },
-    }, { noTooltip = true, emptyText = "No kills recorded yet. Enemies count when they die near you (target or nameplate) and you or your group tagged them." })
+    }
+    self.withQuestie = FS.Questie:Available() -- with Questie: level, rank and zone too
+    if self.withQuestie then
+        mobColumns[2].width, mobColumns[5].width = 230, 220
+        table.insert(mobColumns, 3, { label = "Level", width = 130 })
+        table.insert(mobColumns, 4, { label = "Zone", width = 170 })
+    end
+    self.mobList = W.List(f, mobColumns, { noTooltip = true, onTip = function(row, data)
+        if not self.withQuestie or not data.enemy or not FS.Questie:Enemy(data.enemy) then return false end
+        GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(data.enemy, 1, 0.82, 0)
+        return FS.Questie:AddTooltip(data.enemy)
+    end, emptyText = "No kills recorded yet. Enemies count when they die near you (target or nameplate) and you or your group tagged them." })
     self.raidList = W.List(f, {
         { label = "#", width = 36 }, { label = "Boss", width = 210 }, { label = "Instance", width = 170 },
         { label = "Kills", width = 60, justify = "RIGHT" }, { label = "Wipes", width = 60, justify = "RIGHT" },
@@ -123,9 +135,12 @@ function Combat:RefreshMobs()
         end
     end
     local list, kinds = {}, 0
+    local Known = function(name) return self.withQuestie and FS.Questie:Enemy(name) or nil end
     for name, count in pairs(totals) do
         kinds = kinds + 1
-        if not self.query or self.query == "" or name:lower():find(self.query, 1, true) then
+        local info = Known(name)
+        if not self.query or self.query == "" or name:lower():find(self.query, 1, true)
+            or (info and info.zone and info.zone:lower():find(self.query, 1, true)) then
             table.insert(list, { name = name, count = count })
         end
     end
@@ -138,8 +153,15 @@ function Combat:RefreshMobs()
     local rows = {}
     for i, m in ipairs(list) do
         local t = top[m.name]
-        rows[i] = { cells = { W.Rank(i), W.Color(m.name, "ffd100"), W.RankValue(i, W.Num(m.count)), W.Num(slayers[m.name]),
+        rows[i] = { enemy = m.name, cells = { W.Rank(i), W.Color(m.name, "ffd100"), W.RankValue(i, W.Num(m.count)), W.Num(slayers[m.name]),
                               W.CharName(t.rec) .. W.Color(" (" .. W.Num(t.count) .. ")", "888888") } }
+        if self.withQuestie then
+            local info = Known(m.name)
+            local level, rank = FS.Questie:LevelText(info), FS.Questie:RankText(info)
+            table.insert(rows[i].cells, 3, rank ~= "" and (level .. "  " .. W.Color(rank, "ff8000")) or level)
+            table.insert(rows[i].cells, 4, info and info.zone or "")
+            rows[i].sv = { [3] = info and (info.maxLevel or info.minLevel) or nil }
+        end
     end
     self.mobList:SetRows(rows)
 end

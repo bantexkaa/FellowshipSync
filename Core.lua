@@ -9,7 +9,7 @@ local L = addonTable.L or {}
 
 for _, m in ipairs({ "UI", "W", "Tracker", "Comm", "Dashboard", "Inspector", "Deathlog", "Combat",
                      "Misc", "Profiles", "FactionWar", "Chronicle", "Options", "Extras", "Notify",
-                     "Fellowship", "Deathmap", "FellowshipUI", "Records", "Games", "Setup", "Style", "Officer", "GuildUI", "Share", "Progress", "Diag", "AltMap", "People", "Tooltip" }) do
+                     "Fellowship", "Deathmap", "FellowshipUI", "Records", "Games", "Setup", "Style", "Officer", "GuildUI", "Share", "Progress", "Diag", "AltMap", "People", "Tooltip", "Questie", "Card", "Backup" }) do
     FellowshipSync[m] = FellowshipSync[m] or {}
 end
 
@@ -116,7 +116,7 @@ local DB_VERSION = 3
 FellowshipSync.COMM_PREFIX = "FSYNC_V1"
 -- The version comes from the .toc, where the release packager writes the tag (v3.6.2 -> 3.6.2).
 -- An unpackaged copy still says "@project-version@", so fall back to the number below.
-local FALLBACK_VERSION = "3.13.11"
+local FALLBACK_VERSION = "3.14.0"
 do
     local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
     local v = get and get(addonName or "FellowshipSync", "Version")
@@ -434,6 +434,8 @@ local defaults = {
         -- rival, lastWk (last week's final numbers), firstSeen are added when known
     },
 }
+
+FellowshipSync.DEFAULTS = defaults -- the shape of the saved data (Backup.lua checks against it)
 
 local function IsSecret(v)
     return issecretvalue ~= nil and issecretvalue(v) or false
@@ -995,6 +997,12 @@ function FellowshipSync:HandleSlash(input)
         self.Setup:Show()
     elseif cmd == "whatsnew" or cmd == "news" then
         self.Share:ShowLatestNotes()
+    elseif cmd == "card" then
+        self.Card:Show(self:GetMyRecord())
+    elseif cmd == "backup" then
+        self.Backup:ShowExport()
+    elseif cmd == "restore" then
+        self.Backup:ShowRestore()
     elseif cmd == "altmap" then
         self.AltMap:PrintCheck()
     elseif cmd == "minimap" then
@@ -1002,7 +1010,7 @@ function FellowshipSync:HandleSlash(input)
         mm.hide = not mm.hide
         self.Extras:UpdateMinimapButton()
     else
-        self:Print("Commands: /fsync, /fsync sync, /fsync test, /fsync clearmock, /fsync wipe, /fsync stats, /fsync legacy, /fsync game, /fsync setup, /fsync session, /fsync mini, /fsync debug, /fsync perf, /fsync minimap, /fsync altmap, /fsync remember [note], /fsync whatsnew")
+        self:Print("Commands: /fsync, /fsync sync, /fsync test, /fsync clearmock, /fsync wipe, /fsync stats, /fsync legacy, /fsync game, /fsync setup, /fsync session, /fsync mini, /fsync debug, /fsync perf, /fsync minimap, /fsync altmap, /fsync remember [note], /fsync card, /fsync backup, /fsync restore, /fsync whatsnew")
     end
 end
 

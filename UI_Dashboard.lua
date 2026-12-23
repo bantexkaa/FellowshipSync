@@ -177,6 +177,18 @@ function Dashboard:BuildSettings(f)
     end
 end
 
+-- The scoreboard chooser spreads its five columns over the window.
+function Dashboard:Relayout(width)
+    if not self.settings then return end
+    local w = width - 30
+    self.settings:SetWidth(w)
+    local step = (w - 20) / 5
+    for i, cb in ipairs(self.checks) do
+        cb:ClearAllPoints()
+        cb:SetPoint("TOPLEFT", 12 + ((i - 1) % 5) * step, -36 - math.floor((i - 1) / 5) * 25)
+    end
+end
+
 function Dashboard:ToggleSettings()
     self.settings:SetShown(not self.settings:IsShown())
     self:Refresh()
