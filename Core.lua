@@ -9,7 +9,7 @@ local L = addonTable.L or {}
 
 for _, m in ipairs({ "UI", "W", "Tracker", "Comm", "Dashboard", "Inspector", "Deathlog", "Combat",
                      "Misc", "Profiles", "FactionWar", "Chronicle", "Options", "Extras", "Notify",
-                     "Fellowship", "Deathmap", "FellowshipUI", "Records", "Games", "Setup", "Style", "Officer", "GuildUI", "Share", "Progress", "Diag", "AltMap", "People", "Tooltip", "Questie", "Card", "Backup", "Forget" }) do
+                     "Fellowship", "Deathmap", "FellowshipUI", "Records", "Games", "Setup", "Style", "Officer", "GuildUI", "Share", "Progress", "Diag", "AltMap", "People", "Tooltip", "Questie", "Card", "Backup", "Forget", "Meter" }) do
     FellowshipSync[m] = FellowshipSync[m] or {}
 end
 
@@ -116,7 +116,7 @@ local DB_VERSION = 3
 FellowshipSync.COMM_PREFIX = "FSYNC_V1"
 -- The version comes from the .toc, where the release packager writes the tag (v3.6.2 -> 3.6.2).
 -- An unpackaged copy still says "@project-version@", so fall back to the number below.
-local FALLBACK_VERSION = "3.14.0"
+local FALLBACK_VERSION = "3.14.1"
 do
     local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
     local v = get and get(addonName or "FellowshipSync", "Version")
@@ -297,6 +297,12 @@ FellowshipSync.HOF_WIDGETS = {
     { id = "shame",    key = "embarrassingDeaths", title = "Hall of Shame", on = false },
     { id = "revenge",  key = "revengeKills", title = "Avengers",          on = false },
 }
+-- Nothing in WoW: Forever tells addons your largest hit, so that board would always be empty.
+if FellowshipSync.IS_FOREVER then
+    for i = #FellowshipSync.HOF_WIDGETS, 1, -1 do
+        if FellowshipSync.HOF_WIDGETS[i].id == "crit" then table.remove(FellowshipSync.HOF_WIDGETS, i) end
+    end
+end
 
 if not FellowshipSync.HAS_POINTS then
     for i = #FellowshipSync.HOF_WIDGETS, 1, -1 do
@@ -413,6 +419,7 @@ local defaults = {
         deathLog = {},
         killers = {},
         mobs = {},
+        meter = { counted = {} }, -- fights already read from the game's damage meter (DamageMeter.lua)
         mobsSent = {},
         mobFirst = {},   -- enemy name -> when you first killed one
         firsts = {},     -- "lv60", "prof:Mining:300", "boss:Onyxia", "lg:<id>" -> time (0 = before install)
@@ -480,6 +487,7 @@ function FellowshipSync:OnEnable()
     if self.Extras.Enable then self.Extras:Enable() end
     self.Forget:Login()
     self.Tracker:Enable()
+    self.Meter:Enable()
     if self.Fellowship.Enable then self.Fellowship:Enable() end
     if self.Deathmap.Enable then self.Deathmap:Enable() end
     if self.AltMap.Enable then self.AltMap:Enable() end
@@ -982,6 +990,8 @@ function FellowshipSync:HandleSlash(input)
         self:WipeNetworkCache()
     elseif cmd == "stats" then
         self.Tracker:PrintStatisticCheck()
+    elseif cmd == "damage" then
+        self.Meter:PrintStatus()
     elseif cmd == "legacy" then
         self.Tracker:PrintLegacyCheck()
     elseif cmd == "game" then
@@ -1014,7 +1024,7 @@ function FellowshipSync:HandleSlash(input)
         mm.hide = not mm.hide
         self.Extras:UpdateMinimapButton()
     else
-        self:Print("Commands: /fsync, /fsync sync, /fsync test, /fsync clearmock, /fsync wipe, /fsync stats, /fsync legacy, /fsync game, /fsync setup, /fsync session, /fsync mini, /fsync debug, /fsync perf, /fsync minimap, /fsync altmap, /fsync remember [note], /fsync card, /fsync backup, /fsync restore, /fsync whatsnew")
+        self:Print("Commands: /fsync, /fsync sync, /fsync test, /fsync clearmock, /fsync wipe, /fsync stats, /fsync damage, /fsync legacy, /fsync game, /fsync setup, /fsync session, /fsync mini, /fsync debug, /fsync perf, /fsync minimap, /fsync altmap, /fsync remember [note], /fsync card, /fsync backup, /fsync restore, /fsync whatsnew")
     end
 end
 

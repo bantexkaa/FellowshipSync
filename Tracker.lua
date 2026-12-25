@@ -411,6 +411,10 @@ function Tracker:UpdateStatistics()
     local st = self:Stats()
     for key, id in pairs(self:DiscoverStatistics()) do
         local value = ParseStatistic(Safe(GetStatistic, id), MONEY_STATS[key])
+        if value and value > 0 then -- (then the damage meter isn't needed for it, see DamageMeter.lua)
+            self.hasStatistic = self.hasStatistic or {}
+            self.hasStatistic[key] = true
+        end
         if value then self:FirstReading(key, value) end
         if value and value > (tonumber(st[key]) or 0) then st[key] = value end
     end

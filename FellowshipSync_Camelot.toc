@@ -30,6 +30,7 @@ Bootstrap.lua
 Core.lua
 Tracker.lua
 Tracker_CombatLog.lua
+DamageMeter.lua
 Crypto.lua
 Comm.lua
 UI_Widgets.lua

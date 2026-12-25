@@ -65,10 +65,15 @@ function Combat:Build(parent)
     self.raidList.frame:SetPoint("BOTTOMRIGHT", -12, 10)
     self.bestiary = W.Text(f, "GameFontHighlightSmall")
     self.bestiary:SetPoint("LEFT", self.title, "RIGHT", 16, 0)
+    self.bestiary:SetPoint("RIGHT", self.search, "LEFT", -12, 0)
     for _, l in ipairs({ self.charList, self.mobList }) do
         l.frame:SetPoint("TOPLEFT", 14, -76)
         l.frame:SetPoint("BOTTOMRIGHT", -12, 10)
     end
+end
+
+if FS.IS_FOREVER then -- the game doesn't tell addons your largest hit there
+    for i = #BOARDS, 1, -1 do if BOARDS[i].id == "crit" then table.remove(BOARDS, i) end end
 end
 
 local function BoardById(id)
@@ -85,6 +90,8 @@ function Combat:Refresh()
     self.raidList.frame:Hide()
     if board.id == "mobs" then return self:RefreshMobs() end
     if board.id == "raids" then return self:RefreshRaids() end
+    local hint = (board.id == "damage" or board.id == "healing") and FS.Meter:Hint()
+    if hint then self.bestiary:SetText(W.Color(hint, "ff8800")) end
 
     self.mobList.frame:Hide()
     self.charList.frame:Show()

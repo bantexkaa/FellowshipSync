@@ -164,6 +164,10 @@ end
 ---------------------------------------------------------------------------
 
 FS.WHATS_NEW = {
+    ["3.14.1"] = {
+        "Damage Done and Healing Done now work on WoW: Forever, and on Retail where the game's statistics don't show them. The numbers come from the game's own Damage Meter, fight by fight, and count from this version on. If they stay empty, turn the Damage Meter on in the game's options (or type /fsync damage to check).",
+        "Largest Hit is no longer shown on WoW: Forever, because the game doesn't tell addons that number.",
+    },
     ["3.14.0"] = {
         "Character card: a card with a character's highlights, ready to screenshot, copy as text or share in chat. Open it from a profile, from My Records or with /fsync card.",
         "Backup and restore: save all your characters, settings and notes as text, and bring them back on a new computer or after a wipe. Options > Database Tools, or /fsync backup and /fsync restore. A line in your own chat reminds you when your last backup is over 30 days old (can be turned off).",

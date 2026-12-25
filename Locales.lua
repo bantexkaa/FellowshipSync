@@ -188,6 +188,7 @@ for _, row in ipairs({
     { "Note", "Notiz", "Note", "Nota" },
     { "Kills", "Tötungen", "Victimes", "Muertes causadas" },
     { "Deaths", "Tode", "Morts", "Muertes" },
+    { "To track this, turn on the game's Damage Meter: Esc > Options, and search for Damage Meter.", "Schalte dafür den Schadensmesser des Spiels ein: Esc > Optionen, nach Schadensmesser suchen.", "Pour suivre ceci, activez le compteur de dégâts du jeu : Échap > Options, cherchez « dégâts ».", "Para registrarlo, activa el medidor de daño del juego: Esc > Opciones, busca «daño»." },
     -- 3.14.0: character card, backup, Questie
     { "Forget", "Vergessen", "Oublier", "Olvidar" },
     { "Forget Character", "Charakter vergessen", "Oublier le personnage", "Olvidar personaje" },

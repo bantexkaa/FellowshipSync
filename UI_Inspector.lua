@@ -63,6 +63,9 @@ local LEDGER = {
 }
 
 -- Fall damage can only be measured where the combat log is available.
+if FS.IS_FOREVER then -- the game doesn't tell addons your largest hit there
+    for i = #LEDGER, 1, -1 do if LEDGER[i][1] == "Largest Hit" then table.remove(LEDGER, i) end end
+end
 if FS.HAS_COMBAT_LOG then
     for i, entry in ipairs(LEDGER) do
         if entry[1] == "Deaths by Falling" then

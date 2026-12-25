@@ -125,6 +125,7 @@ function Diag:Report()
         table.insert(libs, lib .. "=" .. (Has(lib) and "ok" or "missing"))
     end
     add("Libraries: %s", table.concat(libs, ", "))
+    add("Damage: %s", table.concat(FS.Meter:Status(), " "))
     local off = {}
     for key, v in pairs(p.privacy or {}) do if v == false then table.insert(off, key) end end
     table.sort(off)
