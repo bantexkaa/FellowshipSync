@@ -95,4 +95,8 @@ L.test("character card and restore window", function()
     local w = FS.Backup:ShowRestore(); w.box:SetText(FS.Backup:Export()); FS.Backup:Check(); WOW.run(0.2)
     w.all:Show(); check(w, "the restore window"); w:Hide()
 end)
+L.test("forget window", function()
+    local rec; for _, r in pairs(FS.db.global.characters) do if FS.Forget:CanForget(r) then rec = r break end end
+    FS.Forget:Ask(rec); WOW.run(0.2); check(FS.Forget.frame, "the forget window"); FS.Forget.frame:Hide()
+end)
 L.done("layout")

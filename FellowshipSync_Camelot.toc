@@ -62,6 +62,7 @@ People.lua
 Tooltip.lua
 Card.lua
 Backup.lua
+Forget.lua
 Games.lua
 Officer.lua
 UI_Setup.lua

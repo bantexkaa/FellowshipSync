@@ -9,7 +9,7 @@ local L = addonTable.L or {}
 
 for _, m in ipairs({ "UI", "W", "Tracker", "Comm", "Dashboard", "Inspector", "Deathlog", "Combat",
                      "Misc", "Profiles", "FactionWar", "Chronicle", "Options", "Extras", "Notify",
-                     "Fellowship", "Deathmap", "FellowshipUI", "Records", "Games", "Setup", "Style", "Officer", "GuildUI", "Share", "Progress", "Diag", "AltMap", "People", "Tooltip", "Questie", "Card", "Backup" }) do
+                     "Fellowship", "Deathmap", "FellowshipUI", "Records", "Games", "Setup", "Style", "Officer", "GuildUI", "Share", "Progress", "Diag", "AltMap", "People", "Tooltip", "Questie", "Card", "Backup", "Forget" }) do
     FellowshipSync[m] = FellowshipSync[m] or {}
 end
 
@@ -329,6 +329,7 @@ local defaults = {
         guildData = {},
         listSort = {},      -- list id -> { col, desc } (sorting is remembered)     -- guild name -> officer objects, responses, attendance, bank (see Officer.lua)
         raffleSettings = { keyword = "raffle", fee = "10g", channel = "guild", onlyPaid = false, announce = true },
+        forgotten = {}, hidden = {}, -- characters you chose to forget: your own / other players (Forget.lua)
         setupDone = false,  -- the first-time setup guide was completed or skipped
     },
     profile = {
@@ -362,6 +363,7 @@ local defaults = {
         shareGear = true,
         showBadges = true,
         syncBNet = true,      -- share with Battle.net friends (any faction / realm)
+        backupReminder = true, -- one line in your own chat when the last backup is over 30 days old
         shareAlts = true,     -- also share my other characters' last known stats
         relayBNet = true,     -- pass friends' stats on to my guild
         allowRelay = true,    -- let friends pass MY stats on to their guild
@@ -476,6 +478,7 @@ end
 
 function FellowshipSync:OnEnable()
     if self.Extras.Enable then self.Extras:Enable() end
+    self.Forget:Login()
     self.Tracker:Enable()
     if self.Fellowship.Enable then self.Fellowship:Enable() end
     if self.Deathmap.Enable then self.Deathmap:Enable() end
@@ -495,6 +498,7 @@ function FellowshipSync:OnEnable()
     if self.Options.RegisterBlizzard then self.Options:RegisterBlizzard() end
     self:ScheduleTimer(function() if not InCombatLockdown() then self.Share:CheckWhatsNew() end end, 12)
     if self.Games.Enable then self.Games:Enable() end
+    self:ScheduleTimer(function() self.Backup:Remind() end, 25)
     -- First time: offer the setup guide a few seconds after login.
     if not self.db.global.setupDone then
         self:ScheduleTimer(function() if self.Setup.Show and not InCombatLockdown() then self.Setup:Show() end end, 6)

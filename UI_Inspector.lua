@@ -135,6 +135,10 @@ function Inspector:Build(parent)
     self.pinBtn:SetPoint("RIGHT", shareBtn, "LEFT", -6, 0)
     local cardBtn = W.Button(h, "Character Card", 116, 20, function() if self.rec then FS.Card:Show(self.rec) end end)
     cardBtn:SetPoint("TOPRIGHT", -216, -38)
+    self.forgetBtn = W.Button(h, "Forget", 80, 20, function()
+        FS.Forget:Ask(self.rec, function() UI:CloseInspector() end)
+    end)
+    self.forgetBtn:SetPoint("RIGHT", cardBtn, "LEFT", -6, 0)
     self.gsLabel = W.Text(h, "GameFontDisableSmall", "RIGHT")
     self.gsLabel:SetPoint("TOPRIGHT", -14, -42)
     self.gsLabel:SetText(FS.HAS_POINTS and ("GEARSCORE & " .. string.upper(FS.POINTS.long)) or "GEARSCORE")
@@ -305,6 +309,7 @@ function Inspector:Refresh()
     if not rec then return end
     for _, fs in ipairs({ self.gearTitle, self.profTitle, self.legacyTitle, self.ledgerTitle }) do W.AccentText(fs) end
     self.rivalBtn:SetShown(not rec.isMyChar)
+    self.forgetBtn:SetShown(FS.Forget:CanForget(rec))
     self:UpdatePin()
 
     -- Header

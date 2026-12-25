@@ -216,6 +216,7 @@ function Comm:BuildPacket(rec, full, isAlt)
         packet.ap = { rec.pos.map, rec.pos.x, rec.pos.y, rec.pos.t, rec.pos.zone }
     end
     if not isAlt and FS.Officer.BuildPayload then packet.gd = FS.Officer:BuildPayload() end -- guild tools
+    if not isAlt then packet.fg = FS.Forget:Payload() end -- characters you deleted
     if rec.seasons then packet.sn = rec.seasons end
 
     -- Social: bonds (top 15), rival and wagers.
@@ -589,6 +590,7 @@ function Comm:HandleLive(p, distribution, sender, bnetID)
     if distribution ~= "BNET" and not self:SenderIs(sender, name) then return end
     if FS:IsMe(name) or name == FS:GetPlayerKey() then return end
     if bnetID and not self:MayShareWith(bnetID) then return end
+    if FS.Forget:Ignores(name, time()) then return end
     if p.lv == false then return FS.AltMap:SetPeer(name, nil) end
     local lv = p.lv
     if type(lv) ~= "table" then return end
@@ -675,6 +677,12 @@ function Comm:HandleMessage(message, distribution, sender, bnetID)
     if direct then
         if existing then existing.inGuild = true end
         if p.gd and FS.Officer.Ingest then FS.Officer:Ingest(p.gd, name) end
+    end
+
+    -- Characters you chose to forget stay away (they still get an answer to their own requests).
+    if FS.Forget:Ignores(name, p.ts) then
+        if not p.alt and (distribution ~= "BNET" or self:MayShareWith(bnetID)) then self:MaybeAnswerRequest(p, distribution, bnetID) end
+        return
     end
 
     -- Drop updates we already have (same update via guild, friend and bridge).
@@ -903,6 +911,9 @@ function Comm:HandleMessage(message, distribution, sender, bnetID)
         end
     end
 
+    -- Deleted characters: only straight from their owner, never passed on by someone else.
+    if p.fg and not p.rl and not p.alt then FS.Forget:Ingest(p.fg, name, rec.owner) end
+
     if not p.alt then self:MaybeAnswerRequest(p, distribution, bnetID) end -- alt data never asks for replies
     self:MaybeBridge(p, distribution, updateKey)
     FS:QueueUIRefresh()
@@ -932,7 +943,7 @@ function Comm:MaybeBridge(p, distribution, updateKey)
     FS:ScheduleTimer(function()
         if self.relayed[updateKey] or not self:CanSendNow() then return end
         self.relayed[updateKey] = true
-        p.h, p.rl, p.rq, p.gd = 1, true, nil, nil -- (older versions still send friends their guild tools)
+        p.h, p.rl, p.rq, p.gd, p.fg = 1, true, nil, nil, nil -- (older versions still send friends their guild tools)
         local text = Encode(p)
         if text then FS:SendCommMessage(PREFIX, text, "GUILD", nil, "BULK") end
     end, math.random(2, 12))

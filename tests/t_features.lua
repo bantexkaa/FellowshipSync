@@ -119,6 +119,23 @@ L.test("character card", function()
     FS.Card.frame:Hide(); FS.Backup.window:Hide(); FS.W.copyFrame:Hide()
 end)
 
+L.test("forgetting an alt clears its saved data, not yours", function()
+    local realm = FS:GetRealm()
+    local sv, key = FS.db.sv.char, "Oldalt Smith-" .. realm
+    sv["Oldalt Smith - PvE"], sv["Oldalt Jones - PvE"] = { stats = { kills = 5 } }, { stats = { kills = 6 } }
+    FS.db.global.characters[key] = { fullName = key, isMyChar = true, cls = "MAGE", lastUpdate = time() }
+    FS:ToggleUI(); FS.UI:OpenInspector(FS.db.global.characters[key]); WOW.run(0.2)
+    L.yes(FS.Inspector.forgetBtn:IsShown(), "button")
+    FS.Inspector.forgetBtn:Click()
+    L.yes(FS.db.global.characters[key], "asks first")
+    FS.Forget.frame.yes:Click(); WOW.run(0.2)
+    L.yes(not FS.db.global.characters[key] and sv["Oldalt Smith - PvE"] == nil, "gone")
+    L.yes(sv["Oldalt Jones - PvE"] and sv[FS.db.keys.char], "others kept")
+    FS.UI:OpenInspector(FS:GetMyRecord()); WOW.run(0.2)
+    L.yes(not FS.Inspector.forgetBtn:IsShown(), "not for the character you're playing")
+    FS.UI:CloseInspector()
+end)
+
 L.test("My Records and the chooser fill a wide window", function()
     local R, D = FS.Records, FS.Dashboard
     FS.UI.MainFrame:SetSize(1600, 1000); FS.UI:SelectTab(FS.UI.modIndex.Dashboard); WOW.run(0.5)

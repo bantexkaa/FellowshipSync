@@ -15,7 +15,7 @@ local PREFIX, FORMAT = "FSB1", 1
 local MAX_TEXT = 8 * 1024 * 1024
 -- The parts of the shared data that belong to you. Lists of other players are not in here.
 local GLOBAL_KEYS = { "people", "bets", "wagerResults", "bountyDone", "customWagers", "deathrolls", "raffles", "raffleSettings",
-                      "listSort", "marksCarry", "accMilestones", "hideWhatsNew", "setupDone" }
+                      "listSort", "marksCarry", "accMilestones", "hideWhatsNew", "setupDone", "hidden", "forgotten" }
 Backup.GLOBAL_KEYS = GLOBAL_KEYS
 
 -- A plain copy: only text, numbers, yes/no and tables, never deeper than 12 levels.
@@ -253,6 +253,7 @@ end
 function Backup:ShowExport()
     local text = self:Export()
     if not text then FS:Print(W.T("Could not make a backup.")) return end
+    FS.db.global.lastBackup = time()
     local e = W.CopyBox(W.T("Backup") .. "  -  " .. date("%Y-%m-%d"), text)
     e.hint:SetText(W.T("Press Ctrl+C and paste it into a text file you keep. It holds your private notes, so don't post it."))
     return e

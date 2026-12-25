@@ -639,6 +639,21 @@ function Options:DrawGroup(container, group)
             AddButton(scroll, "Undo Last Restore (Reload)", 220, function() FellowshipSync.Backup:Undo() end)
         end
 
+        AddCheck(scroll, "Remind me when my last backup is more than 30 days old", profile.backupReminder ~= false,
+            function(v) profile.backupReminder = v end, 520)
+
+        local hidden = FellowshipSync.Forget:HiddenList()
+        if #hidden > 0 then
+            AddHeading(scroll, "Forgotten players")
+            AddLabel(scroll, "These players stay hidden. Click a name to let their next update in again.")
+            for i = 1, math.min(#hidden, 40) do
+                AddButton(scroll, FellowshipSync.ShortName(hidden[i]), 200, function()
+                    FellowshipSync.Forget:Unhide(hidden[i])
+                    self:DrawGroup(container, group)
+                end)
+            end
+        end
+
         AddLabel(scroll, "\nWiping keeps your own characters and removes everyone else; they come back as they sync again.")
     end
 end
