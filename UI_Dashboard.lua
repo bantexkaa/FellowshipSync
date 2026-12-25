@@ -19,25 +19,123 @@ function Dashboard:Build(parent)
     self.title:SetPoint("TOPLEFT", 14, -12)
 
     self.chooseBtn = W.Button(f, "Choose Scoreboards", 160, 22, function() self:ToggleSettings() end)
-    self.chooseBtn:SetPoint("LEFT", self.title, "RIGHT", 14, 0)
+    self.chooseBtn:SetPoint("TOPRIGHT", -36, -11)
     self.countText = W.Text(f, "GameFontDisableSmall")
-    self.countText:SetPoint("LEFT", self.chooseBtn, "RIGHT", 10, 0)
-    self.factText = W.Text(f, "GameFontHighlightSmall", "RIGHT")
-    self.factText:SetPoint("TOPRIGHT", -36, -16)
-    self.factText:SetWidth(560)
+    self.countText:SetPoint("RIGHT", self.chooseBtn, "LEFT", -10, 0)
 
-    local items = {}
-    for _, s in ipairs(UI.SCOPES) do table.insert(items, { id = s.id, label = UI.SCOPE_TITLES[s.id] }) end
-    self.subTabs = W.SubTabs(f, items, 980, function(id) UI:SetScope(id) end)
-    self.subTabs:SetPoint("TOPLEFT", 14, -42)
-
-    self:BuildBanner(f)
-
-    self.scroll, self.grid = W.ScrollArea(f)
+    -- Everything below the title scrolls together: the hall, your roster, the scoreboards.
+    self.scroll, self.page = W.ScrollArea(f)
+    self.scroll:SetPoint("TOPLEFT", 14, -44)
     self.scroll:SetPoint("BOTTOMRIGHT", -36, 10)
+    self:BuildHall(self.page)
+    self:BuildBanner(self.page)
+    self.grid = CreateFrame("Frame", nil, self.page)
     self.cards = {}
 
     self:BuildSettings(f)
+end
+
+---------------------------------------------------------------------------
+-- The hall: the top three of one scoreboard as banners between two torches.
+-- Click the title of any scoreboard below (or the arrows) to hang it here.
+---------------------------------------------------------------------------
+
+local HALL_H = 330
+
+function Dashboard:BuildHall(parent)
+    local h = W.Box(parent, "card")
+    h:SetPoint("TOPLEFT")
+    h:SetPoint("TOPRIGHT")
+    h:SetHeight(HALL_H)
+    W.Wall(h)
+    self.hall = h
+    h.torches = {}
+    for i = 1, 2 do h.torches[i] = W.Fire(h, "Torch", 62, 124, 290, 0.62) end
+    W.PlaceFire(h.torches[1], "TOPLEFT", 58, -78, 0.32)
+    W.PlaceFire(h.torches[2], "TOPRIGHT", -58, -78, 0.32)
+
+    -- Name plate above the banners
+    local plate = W.Box(h, "accent")
+    plate:SetSize(400, 34)
+    plate:SetPoint("TOP", 0, -7)
+    plate:SetFrameLevel(h:GetFrameLevel() + 6)
+    h.plate = plate
+    h.head = W.Text(plate, "GameFontNormalLarge", "CENTER")
+    h.head:SetPoint("CENTER")
+    h.prev = W.Button(plate, "<", 28, 26, function() self:Feature(-1) end)
+    h.prev:SetPoint("LEFT", 4, 0)
+    h.next = W.Button(plate, ">", 28, 26, function() self:Feature(1) end)
+    h.next:SetPoint("RIGHT", -4, 0)
+
+    h.banners = {}
+    for i, p in ipairs({ { 0, 214, 254, -42 }, { -222, 184, 224, -42 }, { 222, 184, 224, -42 } }) do
+        local b = W.Banner(h, p[2], p[3], i == 1)
+        b:SetPoint("TOP", p[1], p[4])
+        b:SetScript("OnClick", function(btn) if btn.rec then UI:OpenInspector(btn.rec, h.list) end end)
+        b:SetScript("OnEnter", function(btn) if btn.rec then W.CharTooltip(btn, btn.rec) end end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        h.banners[i] = b
+    end
+    h.line = W.Text(h, "GameFontNormal", "CENTER")
+    h.line:SetPoint("BOTTOM", 0, 10)
+    h.none = W.Text(h, "GameFontHighlight", "CENTER")
+    h.none:SetPoint("CENTER")
+
+    self.factText = W.Text(parent, "GameFontHighlightSmall", "CENTER")
+    self.factText:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 10, -9)
+    self.factText:SetPoint("TOPRIGHT", h, "BOTTOMRIGHT", -10, -9)
+end
+
+-- The scoreboard in the hall: the chosen one, or the first one shown.
+function Dashboard:Featured()
+    local scope = UI.currentScope
+    local state, chosen, shown = WidgetState(scope), FS.db.profile.hofFeature[scope], {}
+    for _, w in ipairs(self:OrderedWidgets(scope)) do if state[w.id] then table.insert(shown, w) end end
+    for i, w in ipairs(shown) do if w.id == chosen then return w, i, shown end end
+    return shown[1] or FS.HOF_WIDGETS[1], 1, shown
+end
+
+function Dashboard:Feature(step)
+    local _, index, shown = self:Featured()
+    if type(step) == "string" then FS.db.profile.hofFeature[UI.currentScope] = step
+    elseif #shown > 0 then FS.db.profile.hofFeature[UI.currentScope] = shown[(index - 1 + step) % #shown + 1].id end
+    self:Refresh()
+end
+
+local ROMAN = { "I", "II", "III" }
+function Dashboard:RefreshHall(chars)
+    local h, widget = self.hall, self:Featured()
+    local list = {}
+    for i, c in ipairs(chars) do list[i] = c end
+    FS:SortByStat(list, widget.key)
+    while #list > 0 and FS:GetValue(list[#list], widget.key) <= 0 do table.remove(list) end -- nobody hangs here with nothing
+    h.list = list
+    h.head:SetText(W.T(widget.title))
+    W.Fit(h.head, 324, 17, 11)
+    for i, b in ipairs(h.banners) do
+        local rec = list[i]
+        b.rec = rec
+        b:SetShown(rec ~= nil)
+        if rec then
+            local best = rec.isAccount and rec.bestChar or rec
+            b:Set(ROMAN[i], best.cls, rec.isAccount and (rec.owner or "?") or FS.ShortName(rec.fullName), W.Plain(self:CardValue(widget, rec)),
+                rec.isAccount and "" or W.T("Level") .. " " .. tostring(rec.level or "?"))
+        end
+    end
+    h.none:SetText(#list == 0 and W.EmptyHint() or "")
+    h.none:SetShown(#list == 0)
+
+    -- "You lead by ..." / "You are number 7, ... behind Vexa"
+    local mine
+    for i, r in ipairs(list) do if r.isMyChar then mine = i break end end
+    local text = ""
+    local function Gap(a, b) return W.Plain(W.FormatStat(widget.key, FS:GetValue(a, widget.key) - FS:GetValue(b, widget.key))) end
+    local function Name(r) return r.isAccount and tostring(r.owner or "?") or FS.ShortName(r.fullName) end
+    if UI.currentScope ~= "solo" and mine then
+        if mine == 1 and list[2] then text = string.format(W.T("You lead by %s"), Gap(list[1], list[2]))
+        elseif mine > 1 then text = string.format(W.T("You are number %d, %s behind %s"), mine, Gap(list[mine - 1], list[mine]), Name(list[mine - 1])) end
+    end
+    h.line:SetText(text)
 end
 
 ---------------------------------------------------------------------------
@@ -46,8 +144,8 @@ end
 
 function Dashboard:BuildBanner(f)
     local b = W.Box(f, "accent")
-    b:SetPoint("TOPLEFT", 14, -82)
-    b:SetPoint("TOPRIGHT", -16, -82)
+    b:SetPoint("TOPLEFT", self.hall, "BOTTOMLEFT", 0, -30)
+    b:SetPoint("TOPRIGHT", self.hall, "BOTTOMRIGHT", 0, -30)
     b:SetHeight(100)
     self.banner = b
 
@@ -58,8 +156,8 @@ function Dashboard:BuildBanner(f)
     b.pills = {}
     for i = 1, 4 do
         local p = W.Box(b, "pill", true)
-        p:SetSize(232, 22)
-        p:SetPoint("TOPLEFT", 12 + (i - 1) * 240, -36)
+        p:SetSize(228, 22)
+        p:SetPoint("TOPLEFT", 12 + (i - 1) * 236, -36)
         p.text = W.Text(p, "GameFontHighlightSmall", "CENTER")
         p.text:SetAllPoints()
         b.pills[i] = p
@@ -74,8 +172,7 @@ end
 function Dashboard:RefreshBanner(chars)
     local b = self.banner
     local owner = FS.Tracker:AccountLabel()
-    b.head:SetText(string.upper(owner) .. "  -  Personal Roster Overview")
-    W.AccentText(b.head)
+    b.head:SetText(owner .. "  -  Personal Roster Overview")
 
     local bestGs, bestIlvl, lp, lpMax, played, gold = 0, 0, 0, nil, 0, 0
     for _, c in ipairs(chars) do
@@ -95,7 +192,7 @@ function Dashboard:RefreshBanner(chars)
     for i, p in ipairs(b.pills) do p.text:SetText(pills[i]) end
 
     FS:SortByStat(chars, "gs")
-    local x, maxX = 70, math.max(960, (b:GetWidth() or 0) - 20)
+    local x, maxX = 70, math.max(930, (b:GetWidth() or 0) - 20)
     for i, c in ipairs(chars) do
         local btn = b.charButtons[i]
         if not btn then
@@ -126,7 +223,7 @@ end
 
 function Dashboard:BuildSettings(f)
     local s = W.Box(f, "accent")
-    s:SetPoint("TOPLEFT", 14, -80)
+    s:SetPoint("TOPLEFT", 14, -42)
     s:SetSize(980, 32 + math.ceil(#FS.HOF_WIDGETS / 5) * 25 + 10)
     s:SetFrameLevel(f:GetFrameLevel() + 30)
     s:EnableMouse(true)
@@ -202,7 +299,7 @@ function Dashboard:GetCard(i)
     if self.cards[i] then return self.cards[i] end
     local card = W.Box(self.grid, "card")
     card:SetHeight(CARD_H)
-    card.title = W.Text(card, "GameFontNormal", "CENTER")
+    card.title = W.MakeHeading(W.Text(card, "GameFontNormal", "CENTER"), 14)
     card.title:SetPoint("TOPLEFT", 8, -9)
     card.title:SetPoint("TOPRIGHT", -8, -9)
     -- Drag the title bar onto another scoreboard to swap their places.
@@ -213,10 +310,11 @@ function Dashboard:GetCard(i)
     handle:RegisterForDrag("LeftButton")
     handle:SetScript("OnEnter", function(selfHandle)
         GameTooltip:SetOwner(selfHandle, "ANCHOR_TOP")
-        GameTooltip:AddLine("Drag onto another scoreboard to move it", 1, 1, 1)
+        GameTooltip:AddLine(W.T("Click to hang it in the hall. Drag onto another scoreboard to move it."), 1, 1, 1)
         GameTooltip:Show()
     end)
     handle:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    handle:SetScript("OnClick", function() self:Feature(card.widgetId); self.scroll:SetVerticalScroll(0) end)
     handle:SetScript("OnDragStart", function() card:SetAlpha(0.45); self.dragging = card end)
     handle:SetScript("OnDragStop", function()
         card:SetAlpha(1)
@@ -292,6 +390,7 @@ end
 
 function Dashboard:Refresh()
     if self.factText then
+        if not self.frame then return end
         if not self.fact then self.fact = FS.FunFact() end
         self.factText:SetText(self.fact and (W.Color(W.T("Did you know?") .. " ", "ffd100") .. self.fact) or "")
     end
@@ -301,7 +400,6 @@ function Dashboard:Refresh()
     local chars = FS:GetFilteredCharacters(scope)
 
     self.title:SetText("Hall of Fame  -  " .. UI.SCOPE_TITLES[scope] .. (FS:IsWeekMode() and "  (This Week)" or ""))
-    self.subTabs:Select(scope, true)
 
     local shown = 0
     for _, w in ipairs(FS.HOF_WIDGETS) do if state[w.id] then shown = shown + 1 end end
@@ -313,11 +411,13 @@ function Dashboard:Refresh()
     local solo = scope == "solo"
     self.banner:SetShown(solo)
     if solo then self:RefreshBanner(FS:GetFilteredCharacters("solo")) end
-    self.scroll:ClearAllPoints()
-    self.scroll:SetPoint("TOPLEFT", 14, solo and -190 or -82)
-    self.scroll:SetPoint("BOTTOMRIGHT", -36, 10)
+    self:RefreshHall(chars)
 
     local width = math.max(600, (self.scroll:GetWidth() or 960))
+    self.page:SetWidth(width)
+    local top = HALL_H + 30 + (solo and 110 or 0)
+    self.grid:ClearAllPoints()
+    self.grid:SetPoint("TOPLEFT", self.page, "TOPLEFT", 0, -top)
     self.grid:SetWidth(width)
     local COLS = math.max(MIN_COLS, math.floor((width + GAP) / (CARD_MIN_W + GAP))) -- a wider window fits more per row
     local cardW = (width - GAP * (COLS - 1)) / COLS
@@ -340,7 +440,7 @@ function Dashboard:Refresh()
             for i, c in ipairs(chars) do sorted[i] = c end
             FS:SortByStat(sorted, widget.key)
             card.list = sorted
-            local pal = W.Pal()
+            local me = FS.Style:Skin().selfRow
             for r, row in ipairs(card.rows) do
                 local rec = sorted[r]
                 row.rec = rec
@@ -351,7 +451,7 @@ function Dashboard:Refresh()
                     row.value:SetText(W.RankValue(r, self:CardValue(widget, rec)))
                     row.value:SetWidth(math.min(cardW * 0.6, (row.value:GetStringWidth() or 60) + 6))
                     if rec.isMyChar and scope ~= "solo" then
-                        row.selfBg:SetColorTexture(pal.accent[1], pal.accent[2], pal.accent[3], 0.10)
+                        row.selfBg:SetColorTexture(me[1], me[2], me[3], 0.85)
                     else
                         row.selfBg:SetColorTexture(0, 0, 0, 0)
                     end
@@ -365,6 +465,7 @@ function Dashboard:Refresh()
     end
     for i = index + 1, #self.cards do self.cards[i]:Hide() end
     self.grid:SetHeight(math.max(100, math.ceil(index / COLS) * (CARD_H + GAP)))
+    self.page:SetHeight(top + self.grid:GetHeight())
 end
 
 ---------------------------------------------------------------------------

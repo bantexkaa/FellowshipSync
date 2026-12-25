@@ -68,12 +68,18 @@ end
 -- "2.10.0" > "2.9.3": compares number by number.
 function FellowshipSync.CompareVersions(a, b)
     local pa, pb = {}, {}
-    for n in tostring(a or ""):gmatch("%d+") do pa[#pa + 1] = tonumber(n) end
-    for n in tostring(b or ""):gmatch("%d+") do pb[#pb + 1] = tonumber(n) end
+    -- "4.0.0-beta2" comes before "4.0.0": the test number is compared last, and a release beats every test version.
+    local ra, ta = tostring(a or ""):match("^([^%-]*)%-?(.*)$")
+    local rb, tb = tostring(b or ""):match("^([^%-]*)%-?(.*)$")
+    for n in ra:gmatch("%d+") do pa[#pa + 1] = tonumber(n) end
+    for n in rb:gmatch("%d+") do pb[#pb + 1] = tonumber(n) end
     for i = 1, math.max(#pa, #pb) do
         local x, y = pa[i] or 0, pb[i] or 0
         if x ~= y then return x > y and 1 or -1 end
     end
+    local x = ta:find("%a") and (tonumber(ta:match("%d+")) or 0) or math.huge
+    local y = tb:find("%a") and (tonumber(tb:match("%d+")) or 0) or math.huge
+    if x ~= y then return x > y and 1 or -1 end
     return 0
 end
 
@@ -116,7 +122,7 @@ local DB_VERSION = 3
 FellowshipSync.COMM_PREFIX = "FSYNC_V1"
 -- The version comes from the .toc, where the release packager writes the tag (v3.6.2 -> 3.6.2).
 -- An unpackaged copy still says "@project-version@", so fall back to the number below.
-local FALLBACK_VERSION = "3.14.1"
+local FALLBACK_VERSION = "4.0.0"
 do
     local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
     local v = get and get(addonName or "FellowshipSync", "Version")
@@ -339,18 +345,10 @@ local defaults = {
         setupDone = false,  -- the first-time setup guide was completed or skipped
     },
     profile = {
-        theme = "Default Gold",
+        skin = "warhall",              -- the look (Style.SKINS)
         font = "Standard Modern",
-        borderStyle = "Classic WoW Tooltip",
-        background = "Solid Colour",   -- window background texture
         fontOutline = "none",          -- none | OUTLINE | THICKOUTLINE | MONOCHROME
-        cardStyle = "soft",            -- soft | flat | bold
-        pop = 0.4,                     -- how much of the accent colour goes into borders and buttons (0-1)
-        glow = 0.35,                   -- outer glow strength (0-1)
-        glowSize = 14,
-        glowPulse = false,
-        glowToasts = true,
-        glowCards = false,
+        animate = true,                -- torches and candles flicker
         shadow = true,
         officer = { inactiveDays = 14 },
         share = { channel = "guild", prefix = true },
@@ -364,7 +362,7 @@ local defaults = {
         startScope = "last",           -- view it opens in ("last" or solo / guild / network / netaccs)
         uiScale = 1.0,
         textSize = 12,
-        bgAlpha = 0.95,
+        bgAlpha = 1,
         syncGuild = true,
         shareGear = true,
         showBadges = true,
@@ -393,6 +391,7 @@ local defaults = {
         distanceUnits = "metric", -- "metric" (m / km) or "imperial" (yd / mi)
         showSteps = true,         -- estimated steps next to distance on foot
         minimap = { hide = false, angle = 215 },
+        hofFeature = {},               -- scope -> scoreboard that hangs in the hall
         hofWidgets = DefaultWidgetState(),
         chronicle = { skip = {} }, -- Weekly Chronicle lines left out of posts / exports
         -- Memory Lane: automatic screenshots of big moments

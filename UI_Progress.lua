@@ -152,7 +152,7 @@ function Progress:Build(parent)
     self.title = W.Text(f, "GameFontNormalLarge")
     self.title:SetPoint("TOPLEFT", 14, -46)
     self.sub = W.Text(f, "GameFontDisableSmall")
-    self.sub:SetPoint("TOPLEFT", self.title, "BOTTOMLEFT", 0, -4)
+    self.sub:SetPoint("TOPLEFT", self.title, "BOTTOMLEFT", 0, -1)
     self.sub:SetWidth(760)
     self.panes = {}
     for _, t in ipairs(TABS) do

@@ -45,7 +45,7 @@ function Share:Build()
     f.title:SetText(T("Share in Chat"))
     local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", -4, -4)
-    f.preview = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    f.preview = W.Text(f, "GameFontHighlight")
     f.preview:SetPoint("TOPLEFT", 14, -42)
     f.preview:SetWidth(530)
     f.preview:SetJustifyH("LEFT")
@@ -164,6 +164,17 @@ end
 ---------------------------------------------------------------------------
 
 FS.WHATS_NEW = {
+    ["4.0"] = {
+        "The War Hall: a completely new look for the whole addon, in stone, bronze and class banners. The main pages sit on a rail to the left, and every page, list, window and toast follows the same style. All artwork is drawn for FellowshipSync.",
+        "Hall of Fame: the top three hang as banners between two torches, with how far you lead or how far it is to the next place. Click any scoreboard (or the arrows) to hang it in the hall.",
+        "Profiles are now a hero page: your own character stands in an alcove in 3D (others show their class shield), with six plaques, trophies and the latest deeds. Gear, professions and all statistics are still below.",
+        "Deathlog: the three latest deaths get a gravestone, with killer, zone and last words.",
+        "Bestiary: click an enemy to hang its trophy on the wall.",
+        "Fellowship: a round table shows who plays together. The thicker the line, the more time together. Hover a player to see only their bonds.",
+        "Guild roster: the guild's banner and a notice board with the next event, the guild goal and the latest notice.",
+        "The old colour themes, borders, backgrounds and style presets are gone, replaced by the new look. Font, text size, scale and opacity are still in Options, and the flickering torches can be turned off.",
+        "The window is a little wider at its smallest size (1142 instead of 1040), to make room for the rail.",
+    },
     ["3.14.1"] = {
         "Damage Done and Healing Done now work on WoW: Forever, and on Retail where the game's statistics don't show them. The numbers come from the game's own Damage Meter, fight by fight, and count from this version on. If they stay empty, turn the Damage Meter on in the game's options (or type /fsync damage to check).",
         "Largest Hit is no longer shown on WoW: Forever, because the game doesn't tell addons that number.",
@@ -357,7 +368,7 @@ function Share:ShowWhatsNew(version, notes)
         f:EnableMouse(true)
         f.title = W.Text(f, "GameFontNormalLarge")
         f.title:SetPoint("TOPLEFT", 16, -14)
-        f.body = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        f.body = W.Text(f, "GameFontHighlight")
         f.body:SetPoint("TOPLEFT", 16, -44)
         f.body:SetWidth(528)
         f.body:SetJustifyH("LEFT")

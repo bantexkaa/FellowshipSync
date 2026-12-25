@@ -530,9 +530,7 @@ end
 function Chronicle:GetStone(i)
     if self.stones[i] then return self.stones[i] end
     local s = CreateFrame("Button", nil, self.memContent, "BackdropTemplate")
-    s:SetBackdrop(W.SOFT)
-    s:SetBackdropColor(0.13, 0.13, 0.14, 0.95)
-    s:SetBackdropBorderColor(0.45, 0.45, 0.48, 1)
+    FS.Style:ApplyRole(s, "card")
     s:SetHeight(84)
     s.icon = s:CreateTexture(nil, "ARTWORK")
     s.icon:SetSize(48, 48)

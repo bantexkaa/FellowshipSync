@@ -26,7 +26,7 @@ function View:Build(parent)
     self.title = W.Text(f, "GameFontNormalLarge")
     self.title:SetPoint("TOPLEFT", 14, -46)
     self.sub = W.Text(f, "GameFontDisableSmall")
-    self.sub:SetPoint("TOPLEFT", self.title, "BOTTOMLEFT", 0, -4)
+    self.sub:SetPoint("TOPLEFT", self.title, "BOTTOMLEFT", 0, -1)
     self.sub:SetWidth(760)
     self.badge = W.Text(f, "GameFontNormal", "RIGHT")
     self.badge:SetPoint("TOPRIGHT", -36, -48)
@@ -73,6 +73,7 @@ function View:Refresh()
     for id, p in pairs(self.panes) do p:SetShown(id == self.current) end
     local guild = Officer:GuildName()
     local officer = Officer:AmIOfficer()
+    self.badge:SetShown(self.current ~= "roster" or not guild)
     self.badge:SetText(guild and (W.Color("<" .. guild .. ">", "40ff40") .. (officer and W.Color("  Officer", "ffd100") or "")) or "")
     for _, p in pairs(self.panes) do if p.officerOnly then for _, w in ipairs(p.officerOnly) do w:SetShown(officer) end end end
     if not guild then
@@ -87,17 +88,79 @@ end
 -- Roster
 ---------------------------------------------------------------------------
 
+local BOARD_H = 214
+
+-- The guild's banner and a notice board with what's coming up.
+function View:BuildBoard(p)
+    local b = W.Box(p, "card")
+    b:SetPoint("TOPLEFT", 14, -82)
+    b:SetPoint("TOPRIGHT", -36, -82)
+    b:SetHeight(BOARD_H)
+    W.Wall(b, 0.8)
+    b.torch = W.Fire(b, "Torch", 44, 88, 230, 0.5)
+    b.banner = W.Banner(b, 212, 208, false)
+    b.banner:SetPoint("TOPLEFT", 14, -3)
+    b.banner:EnableMouse(false)
+    local wood = W.Box(b, "accent")
+    wood:SetHeight(BOARD_H - 28)
+    b.wood = wood
+    b.notes = {}
+    for i, tab in ipairs({ "events", "goals", "notices" }) do
+        local n = W.Note(wood, 190, BOARD_H - 46)
+        n:SetScript("OnClick", function() self.current = tab; self:Refresh() end)
+        b.notes[i] = n
+    end
+    self.board = b
+end
+
+function View:Relayout(width)
+    local b = self.board
+    if not b then return end
+    local w = width - 50
+    W.PlaceFire(b.torch, "TOPLEFT", 246, -58, 0.32)
+    b.wood:SetPoint("TOPLEFT", 304, -14)
+    b.wood:SetWidth(w - 304 - 14)
+    local nw = (w - 304 - 14 - 40) / 3
+    for i, n in ipairs(b.notes) do
+        n:SetWidth(nw)
+        n:ClearAllPoints()
+        n:SetPoint("LEFT", 10 + (i - 1) * (nw + 10), 0)
+    end
+end
+
+function View:RefreshBoard(online, total)
+    local b, now = self.board, time()
+    b.banner:Set("", "GUILD", Officer:GuildName(), string.format(W.T("%d online"), online), string.format(W.T("%d members"), total))
+    b.banner.crest:Set("tower")
+    local event
+    for _, o in ipairs(Officer:Visible("event")) do
+        if (o.when or 0) > now - 3600 and (not event or o.when < event.when) then event = o end
+    end
+    local coming = 0
+    if event then for _, v in pairs(Officer:Responses(event.id)) do if v == "yes" then coming = coming + 1 end end end
+    b.notes[1]:Set(W.T("Next event"), event and ((event.title or "") .. "\n" .. date("%a %d.%m %H:%M", event.when)) or W.T("Nothing planned yet."),
+        event and string.format(W.T("%d coming"), coming) or "")
+    local goal
+    for _, o in ipairs(Officer:Visible("goal")) do if (o.finish or 0) > now and (not goal or o.finish < goal.finish) then goal = o end end
+    local value = goal and Officer:GoalProgress(goal) or 0
+    b.notes[2]:Set(W.T("Guild goal"), goal and ((goal.title or "") .. "\n" .. W.Num(value) .. " / " .. W.Num(goal.target)) or W.T("No goal set yet."),
+        goal and (math.min(100, math.floor(value / math.max(1, goal.target or 1) * 100)) .. "%") or "")
+    local notice = Officer:Visible("notice")[1]
+    b.notes[3]:Set(W.T("Notice"), notice and notice.text or W.T("No notices yet."), notice and FS.ShortName(notice.author or "?") or "")
+end
+
 function View:Build_roster(p)
+    self:BuildBoard(p)
     p.filter = W.Button(p, "Show: Everyone", 160, 24, function()
         self.inactiveOnly = not self.inactiveOnly
         self:Refresh()
     end)
-    p.filter:SetPoint("TOPRIGHT", -36, -84)
+    p.filter:SetPoint("TOPRIGHT", -36, -48)
     p.list = List(self, p, {
         { label = "#", width = 30 }, { label = "Member", width = 190 }, { label = "Rank", width = 110 }, { label = "Level", width = 50, justify = "RIGHT" },
         { label = "Last Seen", width = 110, justify = "RIGHT" }, { label = "FellowshipSync", width = 110, justify = "RIGHT" },
         { label = "Played This Week", width = 120, justify = "RIGHT" }, { label = "Zone", width = 160 },
-    }, -114)
+    }, -82 - BOARD_H - 10)
 end
 
 function View:Refresh_roster(p)
@@ -109,8 +172,9 @@ function View:Refresh_roster(p)
     p.filter:SetActive(self.inactiveOnly)
     local byKey = {}
     for name, rec in pairs(FS.db.global.characters) do byKey[Officer.Norm(name)] = rec end
-    local list, inactive = {}, 0
+    local list, inactive, online = {}, 0, 0
     for _, m in ipairs(Officer.roster or {}) do
+        if m.online then online = online + 1 end
         if m.daysOff >= days then inactive = inactive + 1 end
         if not self.inactiveOnly or m.daysOff >= days then table.insert(list, m) end
     end
@@ -130,6 +194,7 @@ function View:Refresh_roster(p)
             rec and W.Duration(FS:GetValue(rec, "playtime", "week")) or "", m.zone or "" } }
     end
     p.list:SetRows(rows)
+    self:RefreshBoard(online, #(Officer.roster or {}))
     self.sub:SetText(self.sub:GetText() .. string.format("   %d members, %d inactive.", #(Officer.roster or {}), inactive))
 end
 

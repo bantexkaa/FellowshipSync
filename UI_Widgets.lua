@@ -6,8 +6,6 @@ W.T = T
 
 local WHITE = "Interface\\Buttons\\WHITE8x8"
 W.FLAT = { bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 }
-W.SOFT = { bgFile = WHITE, edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12,
-           insets = { left = 3, right = 3, top = 3, bottom = 3 } }
 
 function W.Pal() return FS.UI:GetActivePalette() end
 function W.FontPath() return FS.Style.FontPath and FS.Style:FontPath(FS.db.profile.font) or FS.UI:GetActiveFont() end
@@ -117,12 +115,14 @@ function W.FormatStat(key, value)
 end
 
 W.QUALITY_HEX = { [0] = "9d9d9d", [1] = "ffffff", [2] = "1eff00", [3] = "0070dd", [4] = "a335ee", [5] = "ff8000", [6] = "e6cc80", [7] = "00ccff" }
-W.RANK_HEX = { "ffd100", "d8d8d8", "e0884a" }
+W.RANK_HEX = { "ffd76a", "dcdcdc", "e69a5c" }
 
 local COLORBLIND = { ["1eff00"] = "40a0ff", ["40ff40"] = "40a0ff", ["00ff00"] = "40a0ff", ["1eff40"] = "40a0ff",
                      ["ff5555"] = "ffa040", ["ff4040"] = "ffa040", ["ff0000"] = "ffa040", ["ff3333"] = "ffa040" }
 function W.Color(text, hex)
-    if FS.db and FS.db.profile.colorblind then hex = COLORBLIND[tostring(hex):lower()] or hex end
+    local key = tostring(hex):lower()
+    if FS.db and FS.db.profile.colorblind and COLORBLIND[key] then hex = COLORBLIND[key]
+    else hex = FS.Style.Skin and FS.Style:Skin().hex[key] or hex end
     return "|cff" .. hex .. tostring(text) .. "|r"
 end
 
@@ -183,39 +183,7 @@ end
 
 W.themed = {}
 
-local function ApplyRole(frame, role)
-    local pal = W.Pal()
-    local Style = FS.Style
-    local edge = Style.BorderColour and Style:BorderColour(pal) or pal.border
-    -- Non-flat boxes follow the chosen border style and card style.
-    if not frame.flatBox and Style.CardBackdrop and FS.db then
-        local bd = Style:CardBackdrop()
-        if frame.appliedBackdrop ~= bd then frame:SetBackdrop(bd); frame.appliedBackdrop = bd end
-    end
-    local bold = FS.db and FS.db.profile.cardStyle == "bold"
-    if role == "panel" then
-        frame:SetBackdropColor(pal.bg[1] * 0.7, pal.bg[2] * 0.7, pal.bg[3] * 0.7, 0.9)
-        frame:SetBackdropBorderColor(edge[1], edge[2], edge[3], 0.9)
-    elseif role == "card" then
-        frame:SetBackdropColor(0.05, 0.05, 0.06, 0.88)
-        local c = bold and pal.accent or edge
-        frame:SetBackdropBorderColor(c[1], c[2], c[3], bold and 1 or 0.85)
-        if FS.db and FS.db.profile.glowCards then
-            W.SetGlow(frame, "glow", pal.accent, 0.35 * math.max(0.3, tonumber(FS.db.profile.glow) or 0), 8, FS.db.profile.glowPulse)
-        elseif frame.fsGlow_glow then
-            W.SetGlow(frame, "glow", pal.accent, 0)
-        end
-    elseif role == "header" then
-        frame:SetBackdropColor(0.12, 0.12, 0.14, 1)
-        frame:SetBackdropBorderColor(edge[1] * 0.6, edge[2] * 0.6, edge[3] * 0.6, 1)
-    elseif role == "pill" then
-        frame:SetBackdropColor(0, 0, 0, 0.45)
-        frame:SetBackdropBorderColor(edge[1] * 0.75, edge[2] * 0.75, edge[3] * 0.75, 1)
-    elseif role == "accent" then
-        frame:SetBackdropColor(pal.accent[1] * 0.18, pal.accent[2] * 0.18, pal.accent[3] * 0.18, 0.95)
-        frame:SetBackdropBorderColor(pal.accent[1], pal.accent[2], pal.accent[3], 1)
-    end
-end
+local function ApplyRole(frame, role) FS.Style:ApplyRole(frame, role) end
 
 -- Soft glow (or shadow) around a frame: four gradient strips plus faint corners,
 -- optionally pulsing. key separates layers ("glow", "shadow").
@@ -230,6 +198,8 @@ local function Gradient(tex, orientation, c, a1, a2)
         tex:SetColorTexture(c[1], c[2], c[3], (a1 + a2) / 2)
     end
 end
+
+W.Gradient = Gradient
 
 function W.SetGlow(frame, key, colour, strength, size, pulse)
     local field = "fsGlow_" .. key
@@ -291,8 +261,8 @@ end
 
 function W.Box(parent, role, flat)
     local f = CreateFrame("Frame", nil, parent, "BackdropTemplate")
-    f:SetBackdrop(flat and W.FLAT or W.SOFT)
     f.flatBox = flat
+    if role == "panel" and parent == UIParent then role = "window" end
     f.themeRole = role or "card"
     table.insert(W.themed, f)
     ApplyRole(f, f.themeRole)
@@ -305,13 +275,48 @@ function W.Reskin()
     end
 end
 
+-- Text sizes and colours come from the look; big templates are headings.
+local HEADING = { GameFontNormalLarge = 17, GameFontHighlightLarge = 17, GameFontNormalHuge = 24 }
 function W.Text(parent, template, justify, size)
-    local fs = parent:CreateFontString(nil, "OVERLAY", template or "GameFontHighlightSmall")
+    template = template or "GameFontHighlightSmall"
+    local fs = parent:CreateFontString(nil, "OVERLAY", template)
     fs:SetJustifyH(justify or "LEFT")
     fs:SetWordWrap(false)
-    if size then fs:SetFont(W.FontPath(), size, W.FontFlags()) end
     W.texts[fs] = true
+    if FS.Style.Skin then
+        local text = FS.Style:Skin().text
+        local c = HEADING[template] and text.heading or template:find("Disable") and text.disable or template:find("Highlight") and text.highlight or text.normal
+        fs:SetTextColor(c[1], c[2], c[3], 1)
+        fs.fsSize = size or HEADING[template]
+        if HEADING[template] then W.MakeHeading(fs, fs.fsSize) elseif FS.db then FS.Style:ApplyFont(fs) end
+    end
     return fs
+end
+
+-- A heading picks its font again whenever its text changes (names can be in any script).
+function W.MakeHeading(fs, size)
+    fs.fsHeading, fs.fsSize = true, size or fs.fsSize or 17
+    if not fs.fsSetText then
+        fs.fsSetText = fs.SetText
+        fs.SetText = function(self, text)
+            local plain = FS.Style:HasHeadingLetters(text)
+            self:fsSetText(text)
+            if self.fsPlain ~= plain then self.fsPlain = plain; FS.Style:ApplyFont(self) end
+        end
+    end
+    if FS.db then FS.Style:ApplyFont(fs) end
+    return fs
+end
+
+-- Shrinks a text until it fits (names on banners and gravestones).
+function W.Fit(fs, width, size, smallest)
+    fs.fsSize = size
+    FS.Style:ApplyFont(fs)
+    while fs.fsSize > (smallest or 9) and (fs:GetStringWidth() or 0) > width do
+        fs.fsSize = fs.fsSize - 1
+        FS.Style:ApplyFont(fs)
+    end
+    fs:SetWidth(width)
 end
 
 function W.AccentText(fs)
@@ -326,29 +331,28 @@ end
 function W.Button(parent, label, width, height, onClick)
     local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
     b:SetSize(width or 120, height or 24)
-    b:SetBackdrop(W.FLAT)
     b.text = W.Text(b, "GameFontNormalSmall", "CENTER")
     b.text:SetPoint("LEFT", 4, 0)
     b.text:SetPoint("RIGHT", -4, 0)
     b.text:SetText(T(label))
     local hl = b:CreateTexture(nil, "HIGHLIGHT")
     hl:SetAllPoints()
-    hl:SetColorTexture(1, 1, 1, 0.06)
+    hl:SetColorTexture(1, 0.85, 0.55, 0.12)
+    -- a thin light along the top edge makes it look raised
+    b.lip = b:CreateTexture(nil, "ARTWORK")
+    b.lip:SetPoint("TOPLEFT", 1, -1)
+    b.lip:SetPoint("TOPRIGHT", -1, -1)
+    b.lip:SetHeight(1)
     function b:SetActive(active) self.active = active; self:UpdateLook() end
     function b:UpdateLook()
-        local pal = W.Pal()
-        local pop = FS.db and math.max(0, math.min(1, tonumber(FS.db.profile.pop) or 0.4)) or 0.4
-        if self.active then
-            local k = 0.2 + 0.2 * pop
-            self:SetBackdropColor(pal.accent[1] * k, pal.accent[2] * k, pal.accent[3] * k, 1)
-            self:SetBackdropBorderColor(pal.accent[1], pal.accent[2], pal.accent[3], 1)
-            self.text:SetTextColor(pal.accent[1], pal.accent[2], pal.accent[3], 1)
-        else
-            self:SetBackdropColor(0.10, 0.10, 0.12, 1)
-            local e = FS.Style.Mix and FS.Style.Mix({ 0.30, 0.30, 0.30 }, pal.accent, pop * 0.5) or { 0.3, 0.3, 0.3 }
-            self:SetBackdropBorderColor(e[1], e[2], e[3], 1)
-            self.text:SetTextColor(0.85, 0.85, 0.85, 1)
-        end
+        local Style = FS.Style
+        local look = self.active and Style:Skin().buttonActive or Style:Skin().button
+        local bd = Style:StoneBackdrop(1)
+        if self.appliedBackdrop ~= bd then self:SetBackdrop(bd); self.appliedBackdrop = bd end
+        Style:Fill(self, look.bg)
+        self:SetBackdropBorderColor(look.edge[1], look.edge[2], look.edge[3], 1)
+        self.text:SetTextColor(look.text[1], look.text[2], look.text[3], 1)
+        self.lip:SetColorTexture(1, 0.88, 0.62, self.active and 0.28 or 0.10)
     end
     b:SetScript("OnClick", function(self) if onClick then onClick(self) end end)
     table.insert(W.themed, b)
@@ -372,9 +376,8 @@ function W.SubTabs(parent, items, width, onSelect, height)
     local baseLook = bar.UpdateLook
     function bar:UpdateLook()
         local pal = W.Pal()
-        self:SetBackdropColor(0.07, 0.07, 0.09, 1)
-        self:SetBackdropBorderColor(pal.border[1] * 0.6, pal.border[2] * 0.6, pal.border[3] * 0.6, 1)
-        self.topLine:SetColorTexture(pal.accent[1], pal.accent[2], pal.accent[3], 0.9)
+        FS.Style:ApplyRole(self, "header")
+        self.topLine:SetColorTexture(pal.accent[1] * 0.75, pal.accent[2] * 0.75, pal.accent[3] * 0.75, 1)
     end
     bar:UpdateLook()
     bar.buttons = {}
@@ -422,9 +425,7 @@ end
 function W.Search(parent, width, placeholder, onChange)
     local box = CreateFrame("EditBox", nil, parent, "BackdropTemplate")
     box:SetSize(width, 24)
-    box:SetBackdrop(W.FLAT)
-    box:SetBackdropColor(0, 0, 0, 0.6)
-    box:SetBackdropBorderColor(0.35, 0.35, 0.35, 1)
+    FS.Style:ApplyInput(box)
     box:SetAutoFocus(false)
     box:SetFontObject(ChatFontNormal)
     box:SetTextInsets(8, 8, 0, 0)
@@ -670,7 +671,8 @@ function W.List(parent, columns, opts)
             fs:SetWidth(col.width)
             row.cells[c] = fs
         end
-        row:SetScript("OnClick", function(r) if r.rec and list.opts.onClick then list.opts.onClick(r.rec, r) end end)
+        row:SetScript("OnClick", function(r) if r.rec and list.opts.onClick then list.opts.onClick(r.rec, r) end
+            if r.data and list.opts.onPick then list.opts.onPick(r.data) end end)
         row:SetScript("OnEnter", function(r)
             local shown = false
             if r.rec and r.rec.fullName and not list.opts.noTooltip then W.CharTooltip(r, r.rec); shown = true end
@@ -790,7 +792,7 @@ function W.List(parent, columns, opts)
         local visible = (height > 0) and (math.ceil(height / step) + 2) or 40
         local first = math.floor((tonumber(scroll.GetVerticalScroll and scroll:GetVerticalScroll()) or 0) / step) + 1
         if first > math.max(1, #rows - visible + 1) then first = math.max(1, #rows - visible + 1) end
-        local pal, font, size, flags = W.Pal(), W.FontPath(), W.TextSize(), W.FontFlags()
+        local pal, font, size, flags, skin = W.Pal(), W.FontPath(), W.TextSize(), W.FontFlags(), FS.Style:Skin()
         local slot = 0
         for i = first, math.min(#rows, first + visible - 1) do
             slot = slot + 1
@@ -805,15 +807,15 @@ function W.List(parent, columns, opts)
                 if fs.fontKey ~= fontKey then fs:SetFont(font, size, flags); fs.fontKey = fontKey end
                 fs:SetText(data.cells[c] or "")
             end
-            local shade = (i % 2 == 0) and 0.085 or 0.06
-            row:SetBackdropColor(shade, shade, shade + 0.01, 0.8)
+            local shade = skin.rows[i % 2 + 1]
+            row:SetBackdropColor(shade[1], shade[2], shade[3], 0.92)
             row:SetBackdropBorderColor(0, 0, 0, 0)
             if data.pinned then
                 row.selfBar:SetColorTexture(1, 0.82, 0, 0.9)
-                row:SetBackdropColor(0.18, 0.15, 0.04, 0.9)
+                row:SetBackdropColor(skin.pinRow[1], skin.pinRow[2], skin.pinRow[3], 0.95)
             elseif data.isSelf then
                 row.selfBar:SetColorTexture(pal.accent[1], pal.accent[2], pal.accent[3], 0.9)
-                row:SetBackdropColor(pal.accent[1] * 0.12, pal.accent[2] * 0.12, pal.accent[3] * 0.12, 0.9)
+                row:SetBackdropColor(skin.selfRow[1], skin.selfRow[2], skin.selfRow[3], 0.95)
             else
                 row.selfBar:SetColorTexture(0, 0, 0, 0)
             end

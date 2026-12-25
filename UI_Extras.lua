@@ -142,7 +142,7 @@ end
 function Extras:BuildToast()
     if self.toast then return end
     local t = CreateFrame("Button", "FellowshipSyncToast", UIParent, "BackdropTemplate")
-    t:SetSize(380, 66)
+    t:SetSize(390, 78)
     -- Click a toast to open what it's about (not while moving toasts around).
     t:RegisterForClicks("LeftButtonUp")
     t:SetScript("OnClick", function(self)
@@ -153,14 +153,13 @@ function Extras:BuildToast()
         Extras:NextToast()
     end)
     t:SetFrameStrata("DIALOG")
-    t:SetBackdrop(W.SOFT)
     t:SetMovable(true)
     t:SetClampedToScreen(true)
     t:RegisterForDrag("LeftButton")
     t:Hide()
     t.icon = t:CreateTexture(nil, "ARTWORK")
     t.icon:SetSize(44, 44)
-    t.icon:SetPoint("LEFT", 11, 0)
+    t.icon:SetPoint("LEFT", 18, 0)
     t.tag = W.Text(t, "GameFontDisableSmall")
     t.tag:SetPoint("TOPLEFT", t.icon, "TOPRIGHT", 10, 0)
     t.tag:SetText("FELLOWSHIPSYNC")
@@ -239,7 +238,7 @@ function Extras:NextToast()
     if not index then return end -- everything is on hold for now
     local item = table.remove(q, index)
     self.currentToast = item
-    local t, pal = self.toast, W.Pal()
+    local t = self.toast
     FS.Style:ApplyToast(t)
     t.title:SetText(item.title)
     t.desc:SetText(item.desc)
@@ -269,9 +268,7 @@ function Extras:ToggleToastMover()
         t.title:SetText("Drag me where you want toasts")
         t.desc:SetText("Click \"Lock Position\" in Options when you are done.")
         t.icon:SetTexture("Interface\\Icons\\INV_Misc_Note_01")
-        local pal = W.Pal()
-        t:SetBackdropColor(pal.bg[1], pal.bg[2], pal.bg[3], 0.95)
-        t:SetBackdropBorderColor(pal.accent[1], pal.accent[2], pal.accent[3], 1)
+        FS.Style:ApplyToast(t)
         t:SetAlpha(1)
         t:Show()
     else
@@ -297,8 +294,8 @@ end
 
 function Extras:BuildTicker(parent)
     local bar = W.Box(parent, "header", true)
-    bar:SetPoint("BOTTOMLEFT", 184, 8) -- right of the Share / Export buttons
-    bar:SetPoint("BOTTOMRIGHT", -296, 8) -- up to the status text
+    bar:SetPoint("BOTTOMLEFT", UI.PAGE_LEFT + 172, 14) -- right of the Share / Export buttons
+    bar:SetPoint("BOTTOMRIGHT", -302, 14) -- up to the status text
     bar:SetHeight(22)
     self.tickerBar = bar
     local label = W.Text(bar, "GameFontNormalSmall")

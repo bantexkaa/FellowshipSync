@@ -114,12 +114,11 @@ function Card:Build()
     if f.SetClampRectInsets then f:SetClampRectInsets(0, 0, 0, -36) end -- keep the buttons on the screen too
 
     f.band = f:CreateTexture(nil, "ARTWORK")
-    f.band:SetPoint("TOPLEFT", 5, -5)
-    f.band:SetPoint("TOPRIGHT", -5, -5)
+    f.band:SetPoint("TOPLEFT", 9, -9)
+    f.band:SetPoint("TOPRIGHT", -9, -9)
     f.band:SetHeight(4)
-    f.icon = f:CreateTexture(nil, "ARTWORK")
-    f.icon:SetSize(60, 60)
-    f.icon:SetPoint("TOPLEFT", 18, -22)
+    f.icon = W.Crest(f, 64)
+    f.icon:SetPoint("TOPLEFT", 16, -20)
     f.name = W.Text(f, "GameFontNormalHuge")
     f.name:SetPoint("TOPLEFT", f.icon, "TOPRIGHT", 14, -2)
     f.name:SetPoint("RIGHT", f, "RIGHT", -16, 0)
@@ -207,14 +206,7 @@ function Card:Show(rec)
     self.rec, self.data = rec, d
     local hex = W.ClassHex(rec.cls)
     f.band:SetColorTexture(tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255, 1)
-    local coords = CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[rec.cls or ""]
-    if coords then
-        f.icon:SetTexture("Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES")
-        f.icon:SetTexCoord(unpack(coords))
-    else
-        f.icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
-        f.icon:SetTexCoord(0, 1, 0, 1)
-    end
+    f.icon:Set(rec.cls)
     f.name:SetText(W.CharName(rec))
     f.sub:SetText(d.sub)
     f.guild:SetText((d.title and W.Color(d.title, "ffd100") or "") .. ((d.title and d.guild ~= "") and "   " or "") .. d.guild)

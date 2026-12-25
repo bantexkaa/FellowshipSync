@@ -24,9 +24,7 @@ local PRIVACY = {
 local function Input(parent, width)
     local box = CreateFrame("EditBox", nil, parent, "BackdropTemplate")
     box:SetSize(width, 24)
-    box:SetBackdrop(W.FLAT)
-    box:SetBackdropColor(0, 0, 0, 0.6)
-    box:SetBackdropBorderColor(0.4, 0.4, 0.4, 1)
+    FS.Style:ApplyInput(box)
     box:SetAutoFocus(false)
     box:SetFontObject(ChatFontNormal)
     box:SetTextInsets(8, 8, 0, 0)
@@ -95,7 +93,7 @@ function Setup:Build()
 end
 
 local function Para(page, text, y, template)
-    local fs = page:CreateFontString(nil, "OVERLAY", template or "GameFontHighlight")
+    local fs = W.Text(page, template or "GameFontHighlight")
     fs:SetPoint("TOPLEFT", 0, y)
     fs:SetWidth(580)
     fs:SetJustifyH("LEFT")
@@ -170,19 +168,10 @@ function Setup:BuildNotifications(p)
 end
 
 function Setup:BuildLook(p)
-    Para(p, "Colour theme", 0, "GameFontNormal")
-    p.prev = W.Button(p, "<", 28, 24, function() self:CycleTheme(-1) end)
-    p.prev:SetPoint("TOPLEFT", 0, -22)
-    p.theme = W.Text(p, "GameFontHighlight", "CENTER")
-    p.theme:SetPoint("LEFT", p.prev, "RIGHT", 6, 0)
-    p.theme:SetWidth(200)
-    p.next = W.Button(p, ">", 28, 24, function() self:CycleTheme(1) end)
-    p.next:SetPoint("LEFT", p.theme, "RIGHT", 6, 0)
-    Para(p, "Style", -62, "GameFontNormal")
-    local presets = {}
-    for i, preset in ipairs(FS.Style.PRESETS) do presets[i] = { i, preset[1] } end
-    p.style = Choice(p, presets, 104, function(i) FS.Style:ApplyPreset(i) end)
-    p.style:SetPoint("TOPLEFT", 0, -84)
+    Para(p, "The War Hall", 0, "GameFontNormal")
+    Para(p, "Stone, bronze and banners in class colours. Click a scoreboard to hang its top three in the hall.", -22)
+    p.fire = W.Check(p, "Flickering torches and candles", function(v) FS.db.profile.animate = v end)
+    p.fire:SetPoint("TOPLEFT", 0, -62)
     Para(p, "Distances", -124, "GameFontNormal")
     p.units = Choice(p, { { "metric", "Meters / kilometers" }, { "imperial", "Yards / miles" } }, 180,
         function(v) FS.db.profile.distanceUnits = v end)
@@ -194,7 +183,7 @@ function Setup:BuildLook(p)
     p.minimap:SetPoint("TOPLEFT", 0, -186)
     p.ticker = W.Check(p, "Show the news ticker at the bottom of the window", function(v) FS.db.profile.showTicker = v end)
     p.ticker:SetPoint("TOPLEFT", 0, -214)
-    Para(p, "More themes, fonts, borders, glow and shadow: Options > Cosmetics & UI.", -248, "GameFontDisableSmall")
+    Para(p, "Fonts, text size and window scale: Options > Cosmetics & UI.", -248, "GameFontDisableSmall")
 end
 
 function Setup:SetToastStyle(style)
@@ -215,17 +204,6 @@ function Setup:SetGuildToasts(on)
     g.fallen, g.record, g.rival = on, on, on
 end
 
-function Setup:CycleTheme(delta)
-    local names = {}
-    for name in pairs(FS.UI.THEME_PALETTES) do table.insert(names, name) end
-    table.sort(names)
-    local index = 1
-    for i, name in ipairs(names) do if name == FS.db.profile.theme then index = i end end
-    FS.db.profile.theme = names[((index - 1 + delta) % #names) + 1]
-    self.pages[5].theme:SetText(FS.db.profile.theme)
-    if FS.UI.MainFrame then FS.UI:ApplyTheme() end
-end
-
 -- Puts the current settings into the controls of a page.
 function Setup:Fill(i)
     local profile, p = FS.db.profile, self.pages[i]
@@ -243,7 +221,7 @@ function Setup:Fill(i)
         p.shots:SetChecked(profile.memory.enabled ~= false)
         p.map:SetChecked(profile.deathmap.worldMap ~= false)
     elseif i == 5 then
-        p.theme:SetText(profile.theme)
+        p.fire:SetChecked(profile.animate ~= false)
         p.units:Set(profile.distanceUnits or "metric")
         p.minimap:SetChecked(not profile.minimap.hide)
         p.ticker:SetChecked(profile.showTicker ~= false)

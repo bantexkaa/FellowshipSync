@@ -12,7 +12,7 @@ function Profiles:Build(parent)
     self.title = W.Text(f, "GameFontNormalLarge")
     self.title:SetPoint("TOPLEFT", 14, -12)
     self.sub = W.Text(f, "GameFontDisableSmall")
-    self.sub:SetPoint("TOPLEFT", self.title, "BOTTOMLEFT", 0, -4)
+    self.sub:SetPoint("TOPLEFT", self.title, "BOTTOMLEFT", 0, -1)
     self.sub:SetText("One card per player. Click any character to inspect it.")
     self.search = W.Search(f, 320, "Search player, character, GearScore or zone...", function(q) self.query = q; self:Refresh() end)
     self.search:SetPoint("TOPRIGHT", -36, -12)
@@ -35,13 +35,10 @@ function Profiles:GetCard(i)
     card.rows = {}
     -- Own account uses the accent look, everyone else the normal card look.
     function card:UpdateLook()
-        local pal = W.Pal()
         if self.themeRole == "accent" then
-            self:SetBackdropColor(pal.accent[1] * 0.12, pal.accent[2] * 0.12, pal.accent[3] * 0.12, 0.92)
-            self:SetBackdropBorderColor(pal.accent[1], pal.accent[2], pal.accent[3], 1)
+            FS.Style:ApplyRole(self, "accent")
         else
-            self:SetBackdropColor(0.05, 0.05, 0.06, 0.88)
-            self:SetBackdropBorderColor(pal.border[1], pal.border[2], pal.border[3], 0.8)
+            FS.Style:ApplyRole(self, "card")
         end
     end
     self.cards[i] = card

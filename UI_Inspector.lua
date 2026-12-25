@@ -3,7 +3,7 @@ local FS = addonTable.FellowshipSync
 local Inspector = FS.Inspector
 local UI, W = FS.UI, FS.W
 
-local WIDTH = 960
+local WIDTH, HERO_H, HERO_X = 960, 414, 296
 
 local function Icon(path) return "|T" .. path .. ":14:14:0:0|t " end
 
@@ -88,44 +88,47 @@ function Inspector:Build(parent)
     -- Header -------------------------------------------------------------
     local h = W.Box(c, "accent")
     h:SetPoint("TOPLEFT")
-    h:SetSize(WIDTH, 96)
-    self.avatar = h:CreateTexture(nil, "ARTWORK")
-    self.avatar:SetSize(56, 56)
-    self.avatar:SetPoint("TOPLEFT", 14, -14)
-    self.nameText = W.Text(h, "GameFontNormalHuge")
-    self.nameText:SetPoint("TOPLEFT", self.avatar, "TOPRIGHT", 12, -2)
+    h:SetSize(WIDTH, HERO_H)
+    h.themeRole = "card"
+    FS.Style:ApplyRole(h, "card")
+    self.alcove = W.Alcove(h, 274, HERO_H - 8)
+    self.alcove:SetPoint("TOPLEFT", 4, -4)
+    -- 3D models can be drawn outside a scrolling page, so the figure steps back once you scroll down.
+    scroll:HookScript("OnVerticalScroll", function(_, offset) self.alcove.model:SetAlpha((tonumber(offset) or 0) > 30 and 0 or 1) end)
+    self.nameText = W.Text(h, "GameFontNormalHuge", nil, 30)
+    self.nameText:SetPoint("TOPLEFT", HERO_X, -14)
+    self.crest = W.Crest(h, 1) -- (kept tiny: the class sign for characters shown in 3D)
+    self.crest:Resize(46)
+    self.crest:SetPoint("BOTTOM", self.alcove, "BOTTOM", 0, 6)
+    self.crest:SetFrameLevel(self.alcove:GetFrameLevel() + 8)
     self.subText = W.Text(h, "GameFontHighlight")
     self.subText:SetPoint("TOPLEFT", self.nameText, "BOTTOMLEFT", 0, -4)
     self.metaText = W.Text(h, "GameFontHighlightSmall")
     self.metaText:SetPoint("TOPLEFT", self.subText, "BOTTOMLEFT", 0, -8)
-    self.metaText:SetWidth(620)
+    self.metaText:SetWidth(WIDTH - HERO_X - 14)
 
     local back = W.Button(h, "Back", 70, 22, function() UI:CloseInspector() end)
     back:SetPoint("TOPRIGHT", -12, -10)
     local nextBtn = W.Button(h, "Next >", 70, 22, function() self:Cycle(1) end)
-    nextBtn:SetPoint("RIGHT", back, "LEFT", -6, 0)
+    nextBtn:SetPoint("RIGHT", back, "LEFT", 1, 0)
     local prevBtn = W.Button(h, "< Prev", 70, 22, function() self:Cycle(-1) end)
-    prevBtn:SetPoint("RIGHT", nextBtn, "LEFT", -6, 0)
-    local rivalBtn = W.Button(h, "Make Rival", 90, 22, function()
+    prevBtn:SetPoint("RIGHT", nextBtn, "LEFT", 1, 0)
+    local rivalBtn = W.Button(h, "Make Rival", 90, 24, function()
         if self.rec and not self.rec.isMyChar then FS.Fellowship:SetRival(self.rec.fullName); FS:Print(FS.ShortName(self.rec.fullName) .. " is now your rival!") end
     end)
-    rivalBtn:SetPoint("RIGHT", prevBtn, "LEFT", -6, 0)
     self.rivalBtn = rivalBtn
-    local bookBtn = W.Button(h, "Book of Deeds", 110, 22, function()
+    local bookBtn = W.Button(h, "Book of Deeds", 110, 24, function()
         local view = FS.FellowshipUI
         view.bookRec, view.current = self.rec, "book"
         for i, v in ipairs(UI.VIEWS) do if v.mod == "FellowshipUI" then UI:SelectTab(i) end end
     end)
-    bookBtn:SetPoint("RIGHT", rivalBtn, "LEFT", -6, 0)
-    local compareBtn = W.Button(h, "Compare", 80, 22, function()
+    local compareBtn = W.Button(h, "Compare", 80, 24, function()
         local R = FS.Records
         R.cmpA, R.cmpB, R.current = (FS:GetMyRecord() or {}).fullName, self.rec and self.rec.fullName, "compare"
         for i, v in ipairs(UI.VIEWS) do if v.mod == "Records" then UI:SelectTab(i) end end
     end)
-    compareBtn:SetPoint("RIGHT", bookBtn, "LEFT", -6, 0)
-    local shareBtn = W.Button(h, "Share", 70, 22, function() FS.Share:Open(self:ShareText()) end)
-    shareBtn:SetPoint("RIGHT", compareBtn, "LEFT", -6, 0)
-    self.pinBtn = W.Button(h, "Pin", 60, 22, function()
+    local shareBtn = W.Button(h, "Share", 64, 24, function() FS.Share:Open(self:ShareText()) end)
+    self.pinBtn = W.Button(h, "Pin", 56, 24, function()
         if not self.rec then return end
         local pins = FS.db.profile.pins
         for i, key in ipairs(pins) do
@@ -135,24 +138,34 @@ function Inspector:Build(parent)
         for i = #pins, 11, -1 do table.remove(pins, 1) end -- at most 10 pins
         self:UpdatePin()
     end)
-    self.pinBtn:SetPoint("RIGHT", shareBtn, "LEFT", -6, 0)
-    local cardBtn = W.Button(h, "Character Card", 116, 20, function() if self.rec then FS.Card:Show(self.rec) end end)
-    cardBtn:SetPoint("TOPRIGHT", -216, -38)
-    self.forgetBtn = W.Button(h, "Forget", 80, 20, function()
+    local cardBtn = W.Button(h, "Character Card", 116, 24, function() if self.rec then FS.Card:Show(self.rec) end end)
+    self.forgetBtn = W.Button(h, "Forget", 70, 24, function()
         FS.Forget:Ask(self.rec, function() UI:CloseInspector() end)
     end)
-    self.forgetBtn:SetPoint("RIGHT", cardBtn, "LEFT", -6, 0)
+    self.actions = { compareBtn, bookBtn, cardBtn, shareBtn, self.pinBtn, rivalBtn, self.forgetBtn }
     self.gsLabel = W.Text(h, "GameFontDisableSmall", "RIGHT")
-    self.gsLabel:SetPoint("TOPRIGHT", -14, -42)
+    self.gsLabel:SetPoint("TOPRIGHT", -14, -38)
     self.gsLabel:SetText(FS.HAS_POINTS and ("GEARSCORE & " .. string.upper(FS.POINTS.long)) or "GEARSCORE")
-    self.gsText = W.Text(h, "GameFontNormalLarge", "RIGHT")
+    self.gsText = W.Text(h, "GameFontNormal", "RIGHT")
     self.gsText:SetPoint("TOPRIGHT", self.gsLabel, "BOTTOMRIGHT", 0, -4)
+
+    self.plaques = {}
+    for i = 1, 6 do self.plaques[i] = W.Plaque(h, 200, 58) end
+    self.trophyTitle = W.Text(h, "GameFontNormalLarge")
+    self.trophyTitle:SetPoint("TOPLEFT", HERO_X, -229)
+    self.trophies = {
+        W.ShieldStat(h, "swords", 0.52, 0.14, 0.11), W.ShieldStat(h, "skull", 0.27, 0.31, 0.34),
+        W.ShieldStat(h, "heart", 0.14, 0.38, 0.48), W.ShieldStat(h, "hour", 0.48, 0.34, 0.12),
+    }
+    self.deedTitle = W.Text(h, "GameFontNormalLarge")
+    self.deeds = {}
+    for i = 1, 5 do self.deeds[i] = { text = W.Text(h, "GameFontHighlightSmall"), date = W.Text(h, "GameFontDisableSmall", "RIGHT") } end
 
     -- Gear ---------------------------------------------------------------
     local g = W.Box(c, "card")
     g:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -10)
     g:SetSize(WIDTH, 232)
-    local gt = W.Text(g, "GameFontNormal")
+    local gt = W.MakeHeading(W.Text(g, "GameFontNormal"), 15)
     gt:SetPoint("TOPLEFT", 12, -10)
     gt:SetText("Equipped 16-Slot Gear & Item Levels")
     self.gearTitle = gt
@@ -165,8 +178,8 @@ function Inspector:Build(parent)
         local col, row = (i - 1) % 4, math.floor((i - 1) / 4)
         local cell = CreateFrame("Button", nil, g, "BackdropTemplate")
         cell:SetBackdrop(W.FLAT)
-        cell:SetBackdropColor(0, 0, 0, 0.4)
-        cell:SetBackdropBorderColor(0.22, 0.22, 0.22, 1)
+        cell:SetBackdropColor(0.05, 0.04, 0.034, 0.9)
+        cell:SetBackdropBorderColor(0.33, 0.24, 0.13, 1)
         cell:SetSize(cellW, 44)
         cell:SetPoint("TOPLEFT", 12 + col * (cellW + 8), -34 - row * 48)
         cell.icon = cell:CreateTexture(nil, "ARTWORK")
@@ -196,7 +209,7 @@ function Inspector:Build(parent)
     local p = W.Box(c, "card")
     p:SetPoint("TOPLEFT", g, "BOTTOMLEFT", 0, -10)
     p:SetSize(halfW, 190)
-    local pt = W.Text(p, "GameFontNormal")
+    local pt = W.MakeHeading(W.Text(p, "GameFontNormal"), 15)
     pt:SetPoint("TOPLEFT", 12, -10)
     pt:SetText("Professions & Secondary Skills")
     self.profTitle = pt
@@ -223,7 +236,7 @@ function Inspector:Build(parent)
     local lg = W.Box(c, "card")
     lg:SetPoint("TOPLEFT", p, "TOPRIGHT", 10, 0)
     lg:SetSize(halfW, 190)
-    local lt = W.Text(lg, "GameFontNormal")
+    local lt = W.MakeHeading(W.Text(lg, "GameFontNormal"), 15)
     lt:SetPoint("TOPLEFT", 12, -10)
     self.legacyTitle = lt
     self.lpText = W.Text(lg, "GameFontNormalSmall", "RIGHT")
@@ -237,7 +250,7 @@ function Inspector:Build(parent)
     local s = W.Box(c, "card")
     s:SetPoint("TOPLEFT", p, "BOTTOMLEFT", 0, -10)
     s:SetSize(WIDTH, 34 + math.ceil(#LEDGER / 3) * 24 + 10)
-    local st = W.Text(s, "GameFontNormal")
+    local st = W.MakeHeading(W.Text(s, "GameFontNormal"), 15)
     st:SetPoint("TOPLEFT", 12, -10)
     st:SetText("Complete Character Stat Ledger")
     self.ledgerTitle = st
@@ -258,12 +271,100 @@ function Inspector:Build(parent)
         self.ledger[i] = cell
     end
     self.header, self.gearBox, self.profBox, self.legacyBox, self.ledgerBox = h, g, p, lg, s
-    c:SetHeight(96 + 10 + 232 + 10 + 190 + 10 + s:GetHeight() + 10)
+    c:SetHeight(HERO_H + 10 + 232 + 10 + 190 + 10 + s:GetHeight() + 10)
+end
+
+function Inspector:PlaceHero(w)
+    self.heroWidth = w
+    local room = w - HERO_X - 14
+    self.metaText:SetWidth(room)
+    local pw = (room - 2 * 8) / 3
+    for i, p in ipairs(self.plaques) do
+        p:SetWidth(pw)
+        p:ClearAllPoints()
+        p:SetPoint("TOPLEFT", self.header, "TOPLEFT", HERO_X + ((i - 1) % 3) * (pw + 8), -98 - math.floor((i - 1) / 3) * 64)
+    end
+    local tw = room * 0.31
+    for i, t in ipairs(self.trophies) do
+        t:SetWidth(tw)
+        t:ClearAllPoints()
+        t:SetPoint("TOPLEFT", self.header, "TOPLEFT", HERO_X + ((i - 1) % 2) * (tw + 8), -253 - math.floor((i - 1) / 2) * 60)
+    end
+    local x = HERO_X + 2 * (tw + 8) + 6
+    self.deedTitle:ClearAllPoints()
+    self.deedTitle:SetPoint("TOPLEFT", self.header, "TOPLEFT", x, -229)
+    for i, d in ipairs(self.deeds) do
+        d.text:ClearAllPoints()
+        d.text:SetPoint("TOPLEFT", self.header, "TOPLEFT", x, -256 - (i - 1) * 22)
+        d.text:SetWidth(w - x - 14 - 46)
+        d.date:ClearAllPoints()
+        d.date:SetPoint("TOPRIGHT", self.header, "TOPRIGHT", -14, -256 - (i - 1) * 22)
+    end
+end
+
+-- One short line for an event, or nil when it says nothing about the character.
+local function EventLabel(ev)
+    return (ev.kind == "level" and (W.T("Level") .. " " .. tostring(ev.v)))
+        or (ev.kind == "prof" and string.format("%s %s", tostring(ev.a), tostring(ev.v)))
+        or (ev.kind == "boss" and ("Defeated " .. tostring(ev.a)))
+        or (ev.kind == "gear" and (W.Num(ev.v) .. " GearScore"))
+        or (ev.kind == "legacy" and tostring(ev.a))
+        or (ev.kind == "record" and (tostring(ev.a) .. " in " .. W.FightTime(ev.v)))
+        or (ev.kind == "death" and ("Died to " .. tostring(ev.a)))
+        or (ev.kind == "milestone" and W.MilestoneText(ev.a, ev.v)) or nil
+end
+
+function Inspector:RefreshHero(rec)
+    self.alcove:Set(rec)
+    self.crest:SetShown(self.alcove.unit ~= nil)
+    self.crest:Set(rec.cls)
+    local v = function(key) return FS:GetValue(rec, key) end
+    for i, p in ipairs({
+        { "Kills", W.Num(v("kills")) }, { "Deaths", W.Num(v("deaths")) }, { "Playtime", W.Duration(v("playtime")) },
+        { "Quests", W.Num(v("quests")) }, { "Boss Kills", W.Num(v("bossKills")) }, { "Total Distance", W.Plain(W.Distance(v("travelTotal"))) },
+    }) do self.plaques[i]:Set(W.T(p[1]), p[2]) end
+
+    self.trophyTitle:SetText(W.T("Trophies"))
+    local none = W.Color(W.T("None yet"), "888888")
+    local enemy, kills = TopEntry(rec.mobs)
+    self.trophies[1]:Set(W.T("Favourite enemy"), enemy or none, enemy and (W.Num(kills) .. " " .. W.T("slain")) or "")
+    local nemesis, deaths = TopEntry(rec.killers)
+    self.trophies[2]:Set(W.T("Nemesis"), nemesis or none, nemesis and string.format(W.T("Killed %s times"), W.Num(deaths)) or "")
+    local together = {}
+    for key, b in pairs(type(rec.bonds) == "table" and rec.bonds or {}) do together[key] = type(b) == "table" and tonumber(b.time) or 0 end
+    local friend, seconds = TopEntry(together)
+    self.trophies[3]:Set(W.T("Best companion"), friend and FS.ShortName(friend) or none, friend and W.Duration(seconds) or "")
+    local life = tonumber(rec.longestLife) or 0
+    self.trophies[4]:Set(W.T("Longest life"), life > 0 and W.Duration(life) or none, "")
+
+    self.deedTitle:SetText(W.T("Latest deeds"))
+    local n = 0
+    for _, ev in ipairs(FS.db.global.events) do
+        local label = ev.who == rec.fullName and n < #self.deeds and EventLabel(ev)
+        if label then
+            n = n + 1
+            self.deeds[n].text:SetText(label)
+            self.deeds[n].date:SetText(ev.t and date("%d.%m", ev.t) or "")
+        end
+    end
+    if n == 0 then n = 1; self.deeds[1].text:SetText(none); self.deeds[1].date:SetText("") end
+    for i = n + 1, #self.deeds do self.deeds[i].text:SetText(""); self.deeds[i].date:SetText("") end
+
+    -- the buttons that are in use, side by side along the bottom
+    local x = HERO_X
+    for _, b in ipairs(self.actions) do
+        if b:IsShown() then
+            b:ClearAllPoints()
+            b:SetPoint("BOTTOMLEFT", self.header, "BOTTOMLEFT", x, 12)
+            x = x + b:GetWidth() + 5
+        end
+    end
 end
 
 function Inspector:Relayout(width)
     local w = width - 50
     self.header:SetWidth(w)
+    self:PlaceHero(w)
     self.gearBox:SetWidth(w)
     self.ledgerBox:SetWidth(w)
     local cellW = (w - 24 - 3 * 8) / 4
@@ -316,19 +417,13 @@ function Inspector:Refresh()
     self:UpdatePin()
 
     -- Header
-    local coords = CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[rec.cls or ""]
-    if coords then
-        self.avatar:SetTexture("Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES")
-        self.avatar:SetTexCoord(unpack(coords))
-    else
-        self.avatar:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
-        self.avatar:SetTexCoord(0, 1, 0, 1)
-    end
-    self.nameText:SetText(W.CharName(rec) .. W.Badge(rec, true))
+    self:RefreshHero(rec)
+    self.nameText:SetText(W.CharName(rec))
+    W.Fit(self.nameText, (self.heroWidth or WIDTH) - HERO_X - 240, 30, 15)
     local sub = string.format("Level %s %s %s", tostring(rec.level or "?"), rec.race or "", W.ClassName(rec.cls))
     if rec.guildName then sub = sub .. "  -  <" .. rec.guildName .. ">" end
     if rec.owner then sub = sub .. "  -  Player: " .. rec.owner end
-    self.subText:SetText(sub)
+    self.subText:SetText(sub .. "  " .. W.Badge(rec, true))
 
     local meta = {}
     if rec.zone then table.insert(meta, Icon("Interface\\Icons\\INV_Misc_Map_01") .. rec.zone) end
@@ -359,13 +454,13 @@ function Inspector:Refresh()
             if not name:find("|c", 1, true) then name = W.Color("[" .. name .. "]", W.QUALITY_HEX[item.quality or 1] or "ffffff") end
             cell.item:SetText(name)
             cell.link = item.name
-            cell:SetBackdropBorderColor(0.3, 0.3, 0.3, 1)
+            cell:SetBackdropBorderColor(0.46, 0.33, 0.17, 1)
         else
             cell.icon:SetTexture("Interface\\PaperDoll\\UI-Backpack-EmptySlot")
             cell.ilvl:SetText("")
             cell.item:SetText(W.Color("Empty", "666666"))
             cell.link = nil
-            cell:SetBackdropBorderColor(0.18, 0.18, 0.18, 1)
+            cell:SetBackdropBorderColor(0.24, 0.18, 0.11, 1)
         end
     end
     local summary = string.format("Equipped avg: %.1f iLvl  -  Overall: %.1f iLvl", rec.ilvl or 0, rec.ilvlBag or 0)
@@ -437,11 +532,7 @@ function Inspector:RefreshLegacy(rec)
         self.legacyTitle:SetText("Milestones")
         for _, ev in ipairs(FS.db.global.events) do
             if ev.who == rec.fullName and #chips < 24 then
-                local label = (ev.kind == "level" and ("Level " .. tostring(ev.v)))
-                    or (ev.kind == "prof" and string.format("%s %s", tostring(ev.a), tostring(ev.v)))
-                    or (ev.kind == "boss" and ("Defeated " .. tostring(ev.a)))
-                    or (ev.kind == "gear" and (W.Num(ev.v) .. " GearScore"))
-                    or (ev.kind == "milestone" and W.MilestoneText(ev.a, ev.v))
+                local label = EventLabel(ev)
                 if label then table.insert(chips, { name = label, done = true }) end
             end
         end

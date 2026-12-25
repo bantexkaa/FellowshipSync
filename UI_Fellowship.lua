@@ -32,7 +32,7 @@ function View:Build(parent)
     self.title = W.Text(f, "GameFontNormalLarge")
     self.title:SetPoint("TOPLEFT", 14, -46)
     self.sub = W.Text(f, "GameFontDisableSmall")
-    self.sub:SetPoint("TOPLEFT", self.title, "BOTTOMLEFT", 0, -4)
+    self.sub:SetPoint("TOPLEFT", self.title, "BOTTOMLEFT", 0, -1)
     self.sub:SetWidth(700)
     self.panes = {}
     self:BuildBonds(f)
@@ -72,6 +72,141 @@ end
 -- 1. Bonds
 ---------------------------------------------------------------------------
 
+local TABLE_H, SEATS = 286, 8
+
+-- The round table: who sits together. Thicker lines = more time together.
+function View:BuildTable(p)
+    local t = W.Box(p, "card")
+    t:SetPoint("TOPLEFT", 14, TOP)
+    t:SetPoint("TOPRIGHT", -36, TOP)
+    t:SetHeight(TABLE_H)
+    W.Wall(t, 0.7)
+    t.glow = W.Picture(t, "Glow", "BACKGROUND", 3)
+    t.glow:SetVertexColor(1, 0.6, 0.25, 1)
+    t.glow:SetAlpha(0.4)
+    t.glow:SetSize(620, 420)
+    t.wood = W.Picture(t, "Table", "ARTWORK", 0)
+    t.wood:SetSize(380, 214)
+    t.glow:SetPoint("CENTER", t.wood, "CENTER")
+    t.top = CreateFrame("Frame", nil, t) -- lines above the wood, crests above the lines
+    t.top:SetAllPoints()
+    t.lines, t.seats = {}, {}
+    for i = 1, SEATS + 1 do
+        local s = CreateFrame("Button", nil, t)
+        s:SetSize(108, 58)
+        s:SetFrameLevel(t:GetFrameLevel() + 6)
+        s.crest = W.Crest(s, i == 1 and 52 or 42)
+        s.crest:SetPoint("TOP")
+        s.name = W.Text(s, "GameFontHighlight", "CENTER")
+        s.name:SetPoint("TOP", s.crest, "BOTTOM", 0, -1)
+        s.plate = s:CreateTexture(nil, "BACKGROUND") -- so the name reads on top of wood and lines
+        s.plate:SetColorTexture(0.05, 0.035, 0.028, 0.82)
+        s:SetScript("OnClick", function(btn) if btn.rec then UI:OpenInspector(btn.rec) end end)
+        s:SetScript("OnEnter", function(btn)
+            if btn.rec then W.CharTooltip(btn, btn.rec) end
+            for _, l in ipairs(t.lines) do if l:IsShown() then l:SetAlpha((l.a == btn or l.b == btn) and 1 or 0.18) end end
+        end)
+        s:SetScript("OnLeave", function()
+            GameTooltip:Hide()
+            for _, l in ipairs(t.lines) do l:SetAlpha(0.9) end
+        end)
+        s:Hide()
+        t.seats[i] = s
+    end
+    t.head = W.Text(t, "GameFontNormalLarge")
+    t.names = W.Text(t, "GameFontHighlight")
+    t.plaques = {}
+    for i = 1, 4 do t.plaques[i] = W.Plaque(t, 130, 58) end
+    self.table = t
+end
+
+function View:PlaceTable(width)
+    local t = self.table
+    if not t then return end
+    local w = width - 50
+    local cx = math.floor(w * 0.31)
+    t.wood:ClearAllPoints()
+    t.wood:SetPoint("CENTER", t, "TOPLEFT", cx, -TABLE_H / 2 + 8)
+    t.cx = cx
+    local left = math.floor(w * 0.64)
+    t.head:ClearAllPoints()
+    t.head:SetPoint("TOPLEFT", left, -30)
+    t.names:ClearAllPoints()
+    t.names:SetPoint("TOPLEFT", left, -56)
+    t.names:SetWidth(w - left - 16)
+    local pw = (w - left - 24 - 10) / 2
+    for i, p in ipairs(t.plaques) do
+        p:SetWidth(pw)
+        p:ClearAllPoints()
+        p:SetPoint("TOPLEFT", left + ((i - 1) % 2) * (pw + 10), -88 - math.floor((i - 1) / 2) * 68)
+    end
+end
+
+-- people: { {key=, cls=} ... }; ties: { {a=, b=, time=} ... }; centre = key that sits in the middle (your own view)
+function View:DrawTable(people, ties, centre, best)
+    local t = self.table
+    if not t.cx then self:PlaceTable(UI:ContentWidth()) end
+    t:SetShown(#ties > 0)
+    self.bondList.frame:SetPoint("TOPLEFT", 14, #ties > 0 and TOP - TABLE_H - 10 or TOP)
+    if #ties == 0 then return end
+    for _, s in ipairs(t.seats) do s:Hide(); s.rec = nil end
+    local at, ring = {}, {}
+    local function Sit(seat, key, cls, x, y)
+        local rec = FS.db.global.characters[key]
+        seat.rec, seat.x, seat.y = rec, x, y
+        seat.crest:Set(rec and rec.cls or cls)
+        seat.name:SetText(FS.ShortName(key))
+        W.Fit(seat.name, 106, 12, 9)
+        local r, g, b = W.HexRGB(W.ClassHex(rec and rec.cls or cls))
+        seat.name:SetTextColor(r, g, b, 1)
+        local half = math.min(53, (seat.name:GetStringWidth() or 60) / 2) + 5
+        seat.plate:ClearAllPoints()
+        seat.plate:SetPoint("TOPLEFT", seat.name, "TOP", -half, 1)
+        seat.plate:SetPoint("BOTTOMRIGHT", seat.name, "BOTTOM", half, -1)
+        seat:ClearAllPoints()
+        seat:SetPoint("CENTER", t.wood, "CENTER", x, y - 8)
+        seat:Show()
+        at[key] = seat
+    end
+    for _, p in ipairs(people) do if p.key ~= centre and #ring < SEATS then table.insert(ring, p) end end
+    if centre then
+        local me = FS.db.global.characters[centre]
+        Sit(t.seats[1], centre, me and me.cls, 0, 0)
+    end
+    for i, p in ipairs(ring) do
+        local angle = math.pi / 2 - (i - 1) * 2 * math.pi / #ring
+        Sit(t.seats[i + 1], p.key, p.cls, math.cos(angle) * 214, math.sin(angle) * 96)
+    end
+    local most, n = 1, 0
+    for _, e in ipairs(ties) do most = math.max(most, e.time or 0) end
+    for _, e in ipairs(ties) do
+        local a, b = at[e.a], at[e.b]
+        if a and b and n < 24 then
+            n = n + 1
+            local l = t.lines[n]
+            if not l then
+                l = t.top:CreateLine(nil, "ARTWORK")
+                t.lines[n] = l
+            end
+            local k = math.sqrt((e.time or 0) / most)
+            l.a, l.b = a, b
+            l:SetThickness(1.5 + 6 * k)
+            l:SetColorTexture(1, 0.70 + 0.12 * k, 0.32 + 0.12 * k, 0.45 + 0.5 * k)
+            l:SetStartPoint("CENTER", t.wood, a.x, a.y)
+            l:SetEndPoint("CENTER", t.wood, b.x, b.y)
+            l:SetAlpha(0.9)
+            l:Show()
+        end
+    end
+    for i = n + 1, #t.lines do t.lines[i]:Hide() end
+    t.head:SetText(W.T("Strongest bond"))
+    t.names:SetText(best.text)
+    t.plaques[1]:Set(W.T("Time Together"), W.Plain(W.Duration(best.time)))
+    t.plaques[2]:Set(W.T("Bosses"), W.Num(best.bosses))
+    t.plaques[3]:Set(W.T("Deaths"), W.Num(best.deaths))
+    t.plaques[4]:Set(best.rezzes and W.T("Rezzes") or W.T("Bond"), best.rezzes and W.Num(best.rezzes) or W.Plain((F.BondLevel(best.time))))
+end
+
 function View:BuildBonds(f)
     local p = Pane(self, "bonds", f)
     self.bondList = W.List(p, {
@@ -81,7 +216,8 @@ function View:BuildBonds(f)
         { label = "Last Together", width = 150, justify = "RIGHT" },
     }, { onClick = function(rec) UI:OpenInspector(rec) end,
          emptyText = "No bonds yet. Time spent grouped with other players is counted automatically." })
-    Place(self.bondList, TOP)
+    self:BuildTable(p)
+    Place(self.bondList, TOP - TABLE_H - 10)
 end
 
 function View:Refresh_bonds()
@@ -91,7 +227,15 @@ function View:Refresh_bonds()
         self.title:SetText("Fellowship Bonds  -  Your Closest Companions")
         self.sub:SetText("Time grouped together, bosses killed together, deaths suffered together, and who resurrected you.")
         self.bondList:SetColumnLabel(2, "Companion")
-        for i, m in ipairs(F:MyCompanions()) do
+        local list, me = F:MyCompanions(), (FS:GetMyRecord() or {}).fullName
+        local people, ties = {}, {}
+        for i = 1, math.min(SEATS, #list) do
+            people[i] = { key = list[i].key, cls = list[i].cls }
+            ties[i] = { a = me, b = list[i].key, time = list[i].time }
+        end
+        local top = list[1]
+        self:DrawTable(people, me and ties or {}, me, top and { text = (NameFor(top.key, top.cls)), time = top.time, bosses = top.bosses, deaths = top.deaths, rezzes = top.rezzes })
+        for i, m in ipairs(list) do
             local label, rec = NameFor(m.key, m.cls)
             local level, hex = F.BondLevel(m.time)
             rows[i] = { rec = rec, cells = { W.Rank(i), label, W.Color(level, hex), W.RankValue(i, W.Duration(m.time)),
@@ -101,7 +245,17 @@ function View:Refresh_bonds()
         self.title:SetText("Fellowship Bonds  -  Strongest Pairs in " .. UI.SCOPE_TITLES[UI.currentScope])
         self.sub:SetText("Who plays together most. Each pair is shown once.")
         self.bondList:SetColumnLabel(2, "Pair")
-        for i, pr in ipairs(F:GuildBonds(UI.currentScope)) do
+        local list = F:GuildBonds(UI.currentScope)
+        local people, seen = {}, {}
+        for _, pr in ipairs(list) do
+            for _, who in ipairs({ { pr.a }, { pr.b, pr.cls } }) do
+                if not seen[who[1]] and #people < SEATS then seen[who[1]] = true; table.insert(people, { key = who[1], cls = who[2] }) end
+            end
+            if #people >= SEATS then break end
+        end
+        local top = list[1]
+        self:DrawTable(people, list, nil, top and { text = (NameFor(top.a)) .. W.Color(" & ", "888888") .. (NameFor(top.b, top.cls)), time = top.time, bosses = top.bosses, deaths = top.deaths })
+        for i, pr in ipairs(list) do
             local a, recA = NameFor(pr.a)
             local b = NameFor(pr.b, pr.cls)
             local level, hex = F.BondLevel(pr.time)
@@ -218,11 +372,12 @@ end
 function View:BookLine(i, template)
     local fs = self.bookLines[i]
     if not fs then
-        fs = self.bookContent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        fs:SetJustifyH("LEFT")
+        fs = W.Text(self.bookContent, "GameFontHighlight")
         self.bookLines[i] = fs
     end
-    fs:SetFontObject(template or GameFontHighlight)
+    fs.fsSize = template == GameFontNormal and 15 or template == GameFontHighlightSmall and 12 or 13
+    fs.fsHeading = template == GameFontNormal
+    FS.Style:ApplyFont(fs)
     fs:SetWordWrap(true)
     fs:Show()
     return fs
@@ -687,6 +842,7 @@ end
 local Games = FS.Games
 
 function View:Relayout(width)
+    self:PlaceTable(width)
     if not self.dr then return end
     local half = (width - 28 - 12) / 2
     self.dr:SetWidth(half)

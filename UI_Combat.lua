@@ -14,6 +14,68 @@ local BOARDS = {
     { id = "crit",    label = "Largest Hit",    key = "crit",    title = "Largest Single Hit (Blizzard statistic)" },
 }
 
+-- The trophy wall above the bestiary: the enemy you clicked (or the most slain one).
+local TROPHY_H = 168
+
+function Combat:BuildTrophy(f)
+    local t = W.Box(f, "card")
+    t:SetPoint("TOPLEFT", 14, -76)
+    t:SetPoint("TOPRIGHT", -36, -76)
+    t:SetHeight(TROPHY_H)
+    W.Wall(t, 0.8)
+    t.torch = W.Fire(t, "Torch", 48, 96, 190, 0.55)
+    W.PlaceFire(t.torch, "RIGHT", -46, 0, 0.32)
+    t.board = W.Picture(t, "Trophy", "ARTWORK", 0)
+    t.board:SetSize(146, 146)
+    t.board:SetPoint("LEFT", 20, 0)
+    t.glyph = t:CreateTexture(nil, "ARTWORK", nil, 3)
+    t.glyph:SetSize(80, 80)
+    t.glyph:SetPoint("CENTER", t.board, "CENTER", 0, 2)
+    W.SetGlyph(t.glyph, "skull", 0.96, 0.88, 0.70)
+    t.name = W.Text(t, "GameFontNormalHuge")
+    t.name:SetPoint("TOPLEFT", 186, -18)
+    t.sub = W.Text(t, "GameFontHighlight")
+    t.sub:SetPoint("TOPLEFT", t.name, "BOTTOMLEFT", 0, -5)
+    t.sub:SetWidth(600)
+    t.plaques = {}
+    for i = 1, 3 do t.plaques[i] = W.Plaque(t, 190, 62) end
+    self.trophy = t
+end
+
+function Combat:Relayout(width)
+    if not self.trophy then return end
+    local pw = (width - 50 - 186 - 134 - 20) / 3
+    for i, p in ipairs(self.trophy.plaques) do
+        p:SetWidth(pw)
+        p:ClearAllPoints()
+        p:SetPoint("BOTTOMLEFT", 186 + (i - 1) * (pw + 10), 16)
+    end
+end
+
+function Combat:RefreshTrophy()
+    local t = self.trophy
+    local rows = self.mobRows or {}
+    local pick = rows[1]
+    for _, r in ipairs(rows) do if r.enemy == self.pickedEnemy then pick = r break end end
+    t:SetShown(self.current == "mobs" and pick ~= nil)
+    self.mobList.frame:SetPoint("TOPLEFT", 14, pick and -76 - TROPHY_H - 10 or -76)
+    if not pick then return end
+    local info = self.withQuestie and FS.Questie:Enemy(pick.enemy) or nil
+    t.name:SetText(pick.enemy)
+    W.Fit(t.name, 600, 24, 14)
+    local parts = {}
+    if info then
+        local level, rank = FS.Questie:LevelText(info), FS.Questie:RankText(info)
+        if W.Plain(level) ~= "" then table.insert(parts, W.T("Level") .. " " .. W.Plain(level)) end
+        if rank ~= "" then table.insert(parts, W.Plain(rank)) end
+        if info.zone and info.zone ~= "" then table.insert(parts, info.zone) end
+    end
+    t.sub:SetText(#parts > 0 and table.concat(parts, "  -  ") or W.T("Click an enemy in the list to hang its trophy here."))
+    t.plaques[1]:Set(W.T("Times Slain"), W.Num(pick.count))
+    t.plaques[2]:Set(W.T("Slayers"), W.Num(pick.slayers))
+    t.plaques[3]:Set(W.T("Top Slayer"), FS.ShortName(pick.top.rec.fullName) .. " (" .. W.Num(pick.top.count) .. ")")
+end
+
 function Combat:Build(parent)
     local f = CreateFrame("Frame", nil, parent)
     self.frame = f
@@ -54,7 +116,8 @@ function Combat:Build(parent)
         GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
         GameTooltip:AddLine(data.enemy, 1, 0.82, 0)
         return FS.Questie:AddTooltip(data.enemy)
-    end, emptyText = "No kills recorded yet. Enemies count when they die near you (target or nameplate) and you or your group tagged them." })
+    end, onPick = function(data) if data.enemy then self.pickedEnemy = data.enemy; self:RefreshTrophy() end end,
+    emptyText = "No kills recorded yet. Enemies count when they die near you (target or nameplate) and you or your group tagged them." })
     self.raidList = W.List(f, {
         { label = "#", width = 36 }, { label = "Boss", width = 210 }, { label = "Instance", width = 170 },
         { label = "Kills", width = 60, justify = "RIGHT" }, { label = "Wipes", width = 60, justify = "RIGHT" },
@@ -66,8 +129,9 @@ function Combat:Build(parent)
     self.bestiary = W.Text(f, "GameFontHighlightSmall")
     self.bestiary:SetPoint("LEFT", self.title, "RIGHT", 16, 0)
     self.bestiary:SetPoint("RIGHT", self.search, "LEFT", -12, 0)
+    self:BuildTrophy(f)
     for _, l in ipairs({ self.charList, self.mobList }) do
-        l.frame:SetPoint("TOPLEFT", 14, -76)
+        l.frame:SetPoint("TOPLEFT", 14, l == self.mobList and -76 - TROPHY_H - 10 or -76)
         l.frame:SetPoint("BOTTOMRIGHT", -12, 10)
     end
 end
@@ -88,6 +152,7 @@ function Combat:Refresh()
     self.title:SetText(board.title .. "  -  " .. UI.SCOPE_TITLES[UI.currentScope] .. (FS:IsWeekMode() and " (This Week)" or ""))
     self.bestiary:SetText("")
     self.raidList.frame:Hide()
+    self.trophy:Hide()
     if board.id == "mobs" then return self:RefreshMobs() end
     if board.id == "raids" then return self:RefreshRaids() end
     local hint = (board.id == "damage" or board.id == "healing") and FS.Meter:Hint()
@@ -160,7 +225,7 @@ function Combat:RefreshMobs()
     local rows = {}
     for i, m in ipairs(list) do
         local t = top[m.name]
-        rows[i] = { enemy = m.name, cells = { W.Rank(i), W.Color(m.name, "ffd100"), W.RankValue(i, W.Num(m.count)), W.Num(slayers[m.name]),
+        rows[i] = { enemy = m.name, count = m.count, slayers = slayers[m.name], top = t, cells = { W.Rank(i), W.Color(m.name, "ffd100"), W.RankValue(i, W.Num(m.count)), W.Num(slayers[m.name]),
                               W.CharName(t.rec) .. W.Color(" (" .. W.Num(t.count) .. ")", "888888") } }
         if self.withQuestie then
             local info = Known(m.name)
@@ -170,6 +235,8 @@ function Combat:RefreshMobs()
             rows[i].sv = { [3] = info and (info.maxLevel or info.minLevel) or nil }
         end
     end
+    self.mobRows = rows
+    self:RefreshTrophy()
     self.mobList:SetRows(rows)
 end
 

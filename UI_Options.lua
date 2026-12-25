@@ -9,14 +9,6 @@ local function IndexOf(list, value)
     return 1
 end
 
--- Built from UI_Main's palette table, so all 20 themes appear (the old list had 10).
-local function ThemeList()
-    local list = {}
-    for name in pairs(FellowshipSync.UI.THEME_PALETTES) do list[#list + 1] = name end
-    table.sort(list)
-    return list
-end
-
 local function Apply()
     if FellowshipSync.UI and FellowshipSync.UI.ApplyTheme then FellowshipSync.UI:ApplyTheme() end
 end
@@ -72,7 +64,6 @@ function Options:Build(parentFrame)
         self:ApplyMode()
     end)
     self.modeButton:SetPoint("RIGHT", -8, 0)
-    self.modeButton.text:SetFontObject(GameFontNormal)
     self.tabGroup = tabGroup
     self:ApplyMode(true)
     tabGroup:SetCallback("OnGroupSelected", function(container, _, group)
@@ -244,23 +235,23 @@ function Options:ApplyMode(silent)
     if not silent then self.tabGroup:SelectTab(self.currentGroup) end
 end
 
+-- The look. With only one there is nothing to choose yet, so just its name is shown.
+local function AddLook(scroll, profile)
+    local skins = {}
+    for _, skin in ipairs(FellowshipSync.Style.SKINS) do table.insert(skins, { skin.id, skin.name }) end
+    if #skins > 1 then
+        AddChoice(scroll, "Look", skins, FellowshipSync.Style:Skin().id, function(v) profile.skin = v; Apply() end, 260)
+    else
+        AddLabel(scroll, "|cfff6cf7a" .. skins[1][2] .. "|r")
+    end
+    AddCheck(scroll, "Flickering torches and candles", profile.animate ~= false, function(v) profile.animate = v end, 420)
+end
+
 -- The settings most people change, on one page.
 function Options:DrawBasics(scroll, profile, container, group)
     local FS = FellowshipSync
-    local Style = FS.Style
-    local redraw = function() self:DrawGroup(container, group) end
     AddHeading(scroll, "Look")
-    for i, preset in ipairs(Style.PRESETS) do
-        AddButton(scroll, preset[1], 110, function() Style:ApplyPreset(i); redraw() end)
-    end
-    local themes = ThemeList()
-    local t = AceGUI:Create("Dropdown")
-    t:SetLabel(FS.W.T("Colour Theme"))
-    t:SetWidth(260)
-    t:SetList(themes)
-    t:SetValue(IndexOf(themes, profile.theme))
-    t:SetCallback("OnValueChanged", function(_, _, key) profile.theme = themes[key]; Apply() end)
-    scroll:AddChild(t)
+    AddLook(scroll, profile)
     AddCheck(scroll, "Colour-blind friendly colours (blue/orange instead of green/red)", profile.colorblind,
         function(v) profile.colorblind = v; Apply() end, 420)
     AddCheck(scroll, "Show the minimap button", not profile.minimap.hide, function(v)
@@ -311,73 +302,23 @@ function Options:DrawGroup(container, group)
         self:DrawBasics(scroll, profile, container, group)
     elseif group == "cosmetics" then
         local Style = FellowshipSync.Style
-        local redraw = function() Apply(); self:DrawGroup(container, group) end
 
-        AddHeading(scroll, "Style Presets")
-        for i, preset in ipairs(Style.PRESETS) do
-            AddButton(scroll, preset[1], 110, function() Style:ApplyPreset(i); self:DrawGroup(container, group) end)
-        end
-        AddLabel(scroll, "One click sets border, background, font, glow and card style together. Fine-tune anything below.")
-
-        AddHeading(scroll, "Colours")
-        local themes = ThemeList()
-        local tDrop = AceGUI:Create("Dropdown")
-        tDrop:SetLabel("Colour Theme (" .. #themes .. ")")
-        tDrop:SetWidth(260)
-        tDrop:SetList(themes)
-        tDrop:SetValue(IndexOf(themes, profile.theme))
-        tDrop:SetCallback("OnValueChanged", function(_, _, key) profile.theme = themes[key]; Apply() end)
-        scroll:AddChild(tDrop)
-        local pop = AceGUI:Create("Slider")
-        pop:SetLabel("Pop (accent colour in borders and buttons)")
-        pop:SetWidth(260)
-        pop:SetSliderValues(0, 1, 0.05)
-        pop:SetIsPercent(true)
-        pop:SetValue(tonumber(profile.pop) or 0.4)
-        pop:SetCallback("OnValueChanged", function(_, _, v) profile.pop = v; Apply() end)
-        scroll:AddChild(pop)
-
-        AddHeading(scroll, "Frame")
-        local function Pick(label, names, key, width)
-            local choices = {}
-            for _, n in ipairs(names) do table.insert(choices, { n, n }) end
-            AddChoice(scroll, label, choices, profile[key], function(v) profile[key] = v; Apply() end, width or 260)
-        end
-        Pick("Border Style (" .. #Style:BorderNames() .. ")", Style:BorderNames(), "borderStyle")
-        Pick("Background", Style:BackgroundNames(), "background")
-        AddChoice(scroll, "Card Style", Style.CARD_STYLES, profile.cardStyle or "soft", function(v) profile.cardStyle = v; Apply() end, 260)
+        AddHeading(scroll, "Look")
+        AddLook(scroll, profile)
         local aSlider = AceGUI:Create("Slider")
-        aSlider:SetLabel("Background Opacity")
+        aSlider:SetLabel(FellowshipSync.W.T("Background Opacity"))
         aSlider:SetWidth(260)
         aSlider:SetSliderValues(0.30, 1.00, 0.05)
         aSlider:SetIsPercent(true)
-        aSlider:SetValue(tonumber(profile.bgAlpha) or 0.95)
+        aSlider:SetValue(tonumber(profile.bgAlpha) or 1)
         aSlider:SetCallback("OnValueChanged", function(_, _, val) profile.bgAlpha = val; Apply() end)
         scroll:AddChild(aSlider)
-
-        AddHeading(scroll, "Glow & Shadow")
-        local glow = AceGUI:Create("Slider")
-        glow:SetLabel("Glow Strength")
-        glow:SetWidth(260)
-        glow:SetSliderValues(0, 1, 0.05)
-        glow:SetIsPercent(true)
-        glow:SetValue(tonumber(profile.glow) or 0.35)
-        glow:SetCallback("OnValueChanged", function(_, _, v) profile.glow = v; Apply() end)
-        scroll:AddChild(glow)
-        local gsize = AceGUI:Create("Slider")
-        gsize:SetLabel("Glow Size")
-        gsize:SetWidth(260)
-        gsize:SetSliderValues(4, 40, 1)
-        gsize:SetValue(tonumber(profile.glowSize) or 14)
-        gsize:SetCallback("OnValueChanged", function(_, _, v) profile.glowSize = v; Apply() end)
-        scroll:AddChild(gsize)
-        AddCheck(scroll, "Pulse (the glow breathes slowly)", profile.glowPulse, function(v) profile.glowPulse = v; Apply() end, 300)
-        AddCheck(scroll, "Glow around toasts", profile.glowToasts ~= false, function(v) profile.glowToasts = v; Apply() end, 300)
-        AddCheck(scroll, "Glow around scoreboard cards", profile.glowCards, function(v) profile.glowCards = v; Apply() end, 300)
         AddCheck(scroll, "Drop shadow behind the window", profile.shadow ~= false, function(v) profile.shadow = v; Apply() end, 300)
 
         AddHeading(scroll, "Text")
-        Pick("Font (" .. #Style:FontNames() .. ")", Style:FontNames(), "font")
+        local fonts = {}
+        for _, n in ipairs(Style:FontNames()) do table.insert(fonts, { n, n }) end
+        AddChoice(scroll, "Font (" .. #fonts .. ")", fonts, profile.font, function(v) profile.font = v; Apply() end, 260)
         AddChoice(scroll, "Font Outline", Style.OUTLINES, profile.fontOutline or "none",
             function(v) profile.fontOutline = v; Apply() end, 260)
         local tSlider = AceGUI:Create("Slider")
@@ -396,7 +337,7 @@ function Options:DrawGroup(container, group)
         sSlider:SetCallback("OnMouseUp", function() Apply() end)
         scroll:AddChild(sSlider)
         if not (LibStub and LibStub("LibSharedMedia-3.0", true)) then
-            AddLabel(scroll, "|cff888888Tip: with SharedMedia (or ElvUI) installed, its fonts, borders and backgrounds appear in these lists too.|r")
+            AddLabel(scroll, "|cff888888Tip: with SharedMedia (or ElvUI) installed, its fonts appear in this list too.|r")
         end
 
         AddHeading(scroll, "Window & Lists")

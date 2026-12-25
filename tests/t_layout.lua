@@ -53,7 +53,7 @@ local function check(root, what)
     if #problems > 0 then error(#problems .. " problem(s):\n" .. table.concat(problems, "\n", 1, math.min(#problems, 12)), 0) end
 end
 
-for _, size in ipairs({ { 1040, 820 }, { 1600, 1000 } }) do
+for _, size in ipairs({ { UI.MIN_WIDTH, UI.MIN_HEIGHT }, { 1700, 1000 } }) do
     for i, v in ipairs(UI.VIEWS) do
         L.test(string.format("%s at %dx%d", v.label, size[1], size[2]), function()
             UI.MainFrame:SetSize(size[1], size[2])
@@ -66,12 +66,14 @@ for _, size in ipairs({ { 1040, 820 }, { 1600, 1000 } }) do
 end
 -- A larger window is really used: tabs, ticker, scoreboards and the session cards reach the right side.
 L.test("wide window is used", function()
-    UI.MainFrame:SetSize(1600, 1000)
+    UI.MainFrame:SetSize(1700, 1000)
     local function right(f) local l, _, w = WOW.rect(f); return l + w end
     local edge = right(UI.MainFrame)
     UI:SelectTab(UI.modIndex.Dashboard); WOW.run(0.5)
-    L.yes(edge - right(UI.groupTabs[#UI.groupTabs]) < 25, "main tabs")
-    L.yes(edge - right(FS.Dashboard.subTabs) < 45, "sub-tabs")
+    L.yes(edge - right(UI.ContentFrame) < 25, "page")
+    UI:SelectTab(UI.modIndex.Combat); WOW.run(0.5)
+    L.yes(edge - right(FS.Combat.tabs) < 45, "sub-tabs")
+    UI:SelectTab(UI.modIndex.Dashboard); WOW.run(0.5)
     L.yes(edge - right(FS.Extras.tickerBar) < 310, "ticker")
     -- (cards sit in a scrolling area, so read where they were put instead of where they are on screen)
     local function rowOf(i) local y = select(5, FS.Dashboard.cards[i]:GetPoint(1)); L.yes(type(y) == "number", "card position"); return y end
@@ -84,7 +86,7 @@ L.test("wide window is used", function()
     L.yes(G.dr:GetWidth() > 700 and G.raffleCard:GetWidth() > 700, "games cards")
     local someone; for _, r in pairs(FS.db.global.characters) do someone = r break end
     UI:OpenInspector(someone, { someone }); WOW.run(0.5); check(UI.MainFrame, "the window"); UI:CloseInspector()
-    UI.MainFrame:SetSize(1040, 820); UI:SelectTab(UI.modIndex.Dashboard); WOW.run(0.5)
+    UI.MainFrame:SetSize(UI.MIN_WIDTH, UI.MIN_HEIGHT); UI:SelectTab(UI.modIndex.Dashboard); WOW.run(0.5)
     L.yes(FW.rows[1]:GetWidth() == 485 and IN.header:GetWidth() == 960, "back to the original size")
     L.yes(rowOf(1) == rowOf(3) and rowOf(4) ~= rowOf(1), "three per row at the smallest size")
 end)
